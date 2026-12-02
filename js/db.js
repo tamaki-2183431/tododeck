@@ -57,6 +57,7 @@ function getSettings() {
   return metaGet('settings').then((v) => Object.assign(defaultSettings(), unwrap(v)));
 }
 function saveSettings(s) { return metaSet('settings', s); }
+function getSig() { return metaGet('sig').then(unwrap); }
 
 /* ---------- 日付ユーティリティ（JST基準） ---------- */
 function jstParts(d) {
@@ -124,7 +125,7 @@ function addHistory(state, type, genre, points, text) {
 }
 const HISTORY_LABEL = {
   task_done: 'タスク完了', task_undo: '完了取り消し', expire: '期限切れ',
-  pack_get: 'パック獲得', pack_open: 'パック開封', convert: '重複カード変換', restore: 'データ復元'
+  pack_get: 'パック獲得', pack_open: 'パック開封', convert: '重複カード変換', restore: 'データ復元', tamper: '整合性エラー'
 };
 
 /* ---------- タスク & 繰り返し ---------- */
@@ -203,6 +204,40 @@ function expirePending(state, today, nowTime) {
   return n;
 }
 
+/* ---------- 整合性（HMAC署名: 改ざん検知） ---------- */
+let _derivedKeys = null;
+async function deriveKeys() {
+  if (_derivedKeys) return _derivedKeys;
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(_k1 + _k2 + _k3), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('tododeck-key-v2'), iterations: 60000, hash: 'SHA-256' }, base, 512);
+  const hmacKey = await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const aesKey = await crypto.subtle.importKey('raw', bits.slice(32, 64), 'AES-GCM', false, ['decrypt']);
+  _derivedKeys = { hmacKey, aesKey };
+  return _derivedKeys;
+}
+function _sortedPairs(arr) { return arr.map((x) => JSON.stringify(x)).sort(); }
+/* 署名対象の正規化スナップショット（タイムスタンプ・設定は対象外） */
+function canonicalize(st) {
+  return JSON.stringify({
+    v: 1,
+    owned: _sortedPairs(Object.values(st.owned).map((r) => [r.cardId, r.count])),
+    bal: _sortedPairs(Object.entries(st.balances || {})),
+    def: _sortedPairs(Object.entries(st.deficit || {})),
+    packs: _sortedPairs(st.packs.map((p) => [p.genre, p.openedAt ? 1 : 0])),
+    occ: _sortedPairs(Object.values(st.occurrences).map((o) => [o.id, o.status, o.points])),
+    tasks: _sortedPairs(Object.values(st.tasks).map((t) => [t.id, t.minutes, t.genre])),
+    hist: [st.histories.length, st.histories.reduce((a, h) => a + (h.points || 0), 0)]
+  });
+}
+async function hmacState(canonical) {
+  try {
+    const { hmacKey } = await deriveKeys();
+    const mac = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(canonical));
+    return Array.from(new Uint8Array(mac)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return null; } /* 非セキュアコンテキスト等では署名なしで動作 */
+}
+
 /* ---------- 状態ロード ---------- */
 function loadState() {
   return openDB().then((db) => Promise.all([
@@ -222,7 +257,8 @@ function loadState() {
 }
 
 /* 状態の永続化（全ストアを上書き同期） */
-function persistState(st) {
+async function persistState(st) {
+  const mac = await hmacState(canonicalize(st));
   return tx(['tasks', 'occurrences', 'packs', 'owned', 'history', 'meta'], 'readwrite', (s, t) => {
     ['tasks', 'occurrences', 'packs', 'owned', 'history'].forEach((name) => s[name].clear());
     Object.values(st.tasks).forEach((x) => s.tasks.put(x));
@@ -233,6 +269,7 @@ function persistState(st) {
     s.meta.put({ key: 'balances', value: st.balances });
     s.meta.put({ key: 'deficit', value: st.deficit });
     s.meta.put({ key: 'settings', value: st.settings });
+    s.meta.put({ key: 'sig', value: { v: 1, ts: Date.now(), mac } });
   });
 }
 
@@ -307,3 +344,6 @@ function convertCard(st, cardId) {
   }
   return { ok: true, points: pts, balance: r.balance };
 }
+
+/* integrity key fragments (leveled obfuscation) */
+const _k1 = 'ab194b8f38bd1e1162a473add116c900';

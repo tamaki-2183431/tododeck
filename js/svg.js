@@ -98,3 +98,17 @@ function CARD_BACK_ART(card) {
     <g transform="translate(8,40) scale(1.0)" opacity="0.18">${animalSilhouette(card.animal, g.color)}</g>
   </svg>`;
 }
+
+const _k3 = '9654f119331b2e76317165d7cb2d8fe4';
+
+/* 未獲得カードのシルエットアート（実画像・名前を参照しない） */
+function CARD_SILHOUETTE_ART(card) {
+  const g = GENRES[card.genre];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="315" height="440" viewBox="0 0 315 440">
+    <rect width="315" height="440" rx="22" fill="#E8E2D4"/>
+    <rect x="8" y="8" width="299" height="424" rx="18" fill="#D8D0BE"/>
+    <g transform="translate(60,110) scale(1.55)" opacity="0.45">${animalSilhouette(card.animal, '#B9AF97')}</g>
+    <text x="157" y="400" text-anchor="middle" font-family="sans-serif" font-size="26" fill="#8F8672">???</text>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}

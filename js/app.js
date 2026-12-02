@@ -300,8 +300,8 @@ function renderCards() {
     const rec = ST.owned[c.id];
     const cell = document.createElement('div');
     cell.className = `cgrid-cell ${rec ? '' : 'unowned'}`;
-    cell.innerHTML = `<img alt="${c.name}｜${c.act}" loading="lazy">`;
-    cell.querySelector('img').src = CARD_FRONT_ART(c);
+    cell.innerHTML = `<img alt="${rec ? c.name + '｜' + c.act : '???'}" loading="lazy">`;
+    cell.querySelector('img').src = rec ? CARD_FRONT_ART(c) : CARD_SILHOUETTE_ART(c);
     if (rec && rec.count > 1) {
       const b = document.createElement('div');
       b.className = 'dup-badge';
@@ -322,12 +322,12 @@ function openCardDetail(cardId, fromOpen, convertAllowed) {
   const canConvert = convertAllowed !== false && rec && rec.count > 1;
   $('#cd-card').dataset.cardId = cardId;
   $('#cd-card').classList.remove('flipped', 'sr-reveal');
-  $('#cd-front').src = CARD_FRONT_ART(c);
-  $('#cd-back-art').src = CARD_BACK_ART(c);
-  $('#cd-back-content').style.display = c.imgBack ? 'none' : '';
-  $('#cd-back-name').textContent = `${c.name}｜${c.act}`;
+  $('#cd-front').src = rec ? CARD_FRONT_ART(c) : CARD_SILHOUETTE_ART(c);
+  $('#cd-back-art').src = rec ? CARD_BACK_ART(c) : CARD_SILHOUETTE_ART(c);
+  $('#cd-back-content').style.display = (rec && c.imgBack) ? 'none' : '';
+  $('#cd-back-name').textContent = rec ? `${c.name}｜${c.act}` : '？？？｜？？？';
   $('#cd-back-meta').innerHTML = `<span>${g.name}</span><span class="rarity-pill" style="background:${rarityColor(c.rarity)}">${c.rarity}</span><span>${rec ? `所持 ${rec.count}枚` : '未獲得'}</span>`;
-  $('#cd-back-msg').textContent = c.msg;
+  $('#cd-back-msg').textContent = rec ? c.msg : 'まだ獲得していないカードです。タスクをこなしてパックを開封しよう！';
   $('#cd-actions').innerHTML = '';
   if (canConvert) {
     const btn = document.createElement('button');
@@ -484,8 +484,9 @@ function makeBackupJSON() {
     balances: ST.balances, deficit: ST.deficit, settings: ST.settings
   };
 }
-function doBackup() {
-  const data = JSON.stringify(makeBackupJSON());
+async function doBackup() {
+  const sig = { mac: await hmacState(canonicalize(ST)) };
+  const data = JSON.stringify(Object.assign(makeBackupJSON(), { sig }));
   const blob = new Blob([data], { type: 'application/json' });
   const p = jstParts();
   const a = document.createElement('a');
@@ -525,15 +526,25 @@ function restoreFromFile(file) {
     data.tasks.forEach((t) => { st.tasks[t.id] = t; });
     data.occurrences.forEach((o) => { st.occurrences[o.id] = o; });
     data.owned.forEach((r) => { st.owned[r.cardId] = r; });
-    persistState(st).then(() => {
-      addHistorySafe(st, 'restore', null, 0, 'バックアップからデータを復元しました');
-      return persistState(st);
-    }).then(() => {
-      toast('復元が完了しました');
-      location.reload();
-    }).catch(() => toast('復元に失敗しました（既存データは変更されていません）'));
+    if (data.sig && data.sig.mac) {
+      hmacState(canonicalize(st)).then((actual) => {
+        if (actual !== data.sig.mac) { toast('バックアップの整合性検証に失敗しました（復元を中止しました）'); return; }
+        doRestorePersist(st);
+      });
+    } else {
+      doRestorePersist(st);
+    }
   };
   reader.readAsText(file);
+}
+function doRestorePersist(st) {
+  persistState(st).then(() => {
+    addHistorySafe(st, 'restore', null, 0, 'バックアップからデータを復元しました');
+    return persistState(st);
+  }).then(() => {
+    toast('復元が完了しました');
+    location.reload();
+  }).catch(() => toast('復元に失敗しました（既存データは変更されていません）'));
 }
 function addHistorySafe(st, type, genre, points, text) {
   st.histories.push({ ts: Date.now(), type, genre, points, text });
@@ -783,12 +794,16 @@ function bindEvents() {
 async function initApp() {
   ST = await loadState();
   if (!ST.settings.firstAt) ST.settings.firstAt = Date.now();
-  // デモ用シード（本番リリース時に削除）: 試作カード3枚を「獲得済み」の状態で開始
-  if (!Object.keys(ST.owned).length && !Object.keys(ST.tasks).length && !ST.histories.length) {
-    ['chores-N1', 'chores-N2', 'chores-N4'].forEach((id) => {
-      if (cardById(id)) ST.owned[id] = { cardId: id, count: 1, firstAt: Date.now() };
-    });
-    addHistorySafe(ST, 'pack_open', 'chores', 0, '（デモ）試作カード3枚を獲得済みに設定');
+  await decryptCards();
+  // 改ざん検知（HMAC署名が一致しない場合は隔離して価値データを初期化）
+  const sigRec = await getSig();
+  if (sigRec && sigRec.mac) {
+    const actual = await hmacState(canonicalize(ST));
+    if (actual !== sigRec.mac) {
+      await metaSet('quarantine', { at: Date.now(), oldMac: sigRec.mac, snapshot: { owned: Object.keys(ST.owned).length, bal: ST.balances, packs: ST.packs.length } });
+      ST.balances = {}; ST.deficit = {}; ST.packs = []; ST.owned = {};
+      ST.histories.push({ ts: Date.now(), type: 'tamper', genre: null, points: 0, text: 'データの整合性を確認できなかったため、初期化しました' });
+    }
   }
   ensureOccurrencesForAll();
   const expiredN = expirePending(ST, todayKey(), nowHHMM());
@@ -810,3 +825,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.insertAdjacentHTML('afterbegin', `<div style="padding:20px;color:#B56A5A">データの初期化に失敗しました: ${e}</div>`);
   });
 });
+
+const _k2 = 'c4442907273907eb1e6d700df5a7e4eb';
