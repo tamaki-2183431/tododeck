@@ -346,4 +346,4 @@ function convertCard(st, cardId) {
 }
 
 /* integrity key fragments (leveled obfuscation) */
-const _k1 = 'ab194b8f38bd1e1162a473add116c900';
+const _k1 = '8d29992ff485c129acada8ea411a8ddb';
