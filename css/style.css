@@ -265,3 +265,5 @@ details.panel[open] summary { margin-bottom: 12px; }
 /* オーバーレイ内の間隔調整 */
 .overlay-hint { margin-top: 12px; }
 .overlay-actions { margin-top: 12px; }
+
+.brand-mark { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; flex: 0 0 auto; }
