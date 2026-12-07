@@ -1,5 +1,5 @@
 /* ToDoDeck Service Worker - cache-first for offline use */
-const VERSION = 'v38';
+const VERSION = 'v39';
 const CACHE = `tododeck-${VERSION}`;
 const ASSETS = [
   './', './index.html', './manifest.json',

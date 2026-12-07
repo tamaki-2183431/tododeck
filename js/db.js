@@ -253,7 +253,9 @@ function loadState() {
     const omap = {};
     occs.forEach((o) => { omap[o.id] = o; });
     packs = packs.map((p) => (p.id == null ? { ...p, id: newPackId() } : p));
-    return { tasks: tmap, occurrences: omap, packs, owned, histories, balances, deficit, settings };
+    const ownedMap = {};
+    (Array.isArray(owned) ? owned : Object.values(owned || {})).forEach((r) => { if (r && r.cardId) ownedMap[r.cardId] = r; });
+    return { tasks: tmap, occurrences: omap, packs, owned: ownedMap, histories, balances, deficit, settings };
   }));
 }
 
@@ -265,7 +267,7 @@ async function persistState(st) {
     Object.values(st.tasks).forEach((x) => s.tasks.put(x));
     Object.values(st.occurrences).forEach((x) => s.occurrences.put(x));
     st.packs.forEach((x) => s.packs.put(x));
-    Object.values(st.owned).forEach((x) => s.owned.put(x));
+    (Array.isArray(st.owned) ? st.owned.filter(Boolean) : Object.values(st.owned || {})).forEach((x) => s.owned.put(x));
     st.histories.forEach((x, i) => s.history.put(Object.assign({ id: i + 1 }, x)));
     s.meta.put({ key: 'balances', value: st.balances });
     s.meta.put({ key: 'deficit', value: st.deficit });

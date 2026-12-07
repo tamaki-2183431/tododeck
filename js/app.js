@@ -1191,6 +1191,14 @@ async function initApp() {
     }
   });
   if (reconcileN > 0) setTimeout(() => toast(`${reconcileN}個のパックが獲得できます（カード一覧から開封してください）`), 2000);
+  // v1.11: 開封済みパック（pack.cardId）から所持カードを復元（owned保存断絶で欠落した分・冪等）
+  const ownCnt = {};
+  ST.packs.forEach((p) => { if (p.openedAt && p.cardId) ownCnt[p.cardId] = (ownCnt[p.cardId] || 0) + 1; });
+  let restoredN = 0;
+  Object.entries(ownCnt).forEach(([cid, n]) => {
+    if (!ST.owned[cid]) { ST.owned[cid] = { cardId: cid, count: n, firstAt: (ST.packs.find((p) => p.cardId === cid && p.openedAt) || {}).openedAt || Date.now() }; restoredN++; }
+  });
+  if (restoredN > 0) setTimeout(() => toast(`開封済みのカード${restoredN}枚を一覧に復元しました`), 2600);
   ensureOccurrencesForAll();
   const expiredN = expirePending(ST, todayKey(), nowHHMM());
   await persistState(ST);
@@ -1220,10 +1228,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v38'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v39'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v38: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v39: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
