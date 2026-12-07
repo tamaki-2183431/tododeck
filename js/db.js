@@ -252,6 +252,7 @@ function loadState() {
     tasks.forEach((t) => { tmap[t.id] = t; });
     const omap = {};
     occs.forEach((o) => { omap[o.id] = o; });
+    packs = packs.map((p) => (p.id == null ? { ...p, id: newPackId() } : p));
     return { tasks: tmap, occurrences: omap, packs, owned, histories, balances, deficit, settings };
   }));
 }
@@ -286,7 +287,7 @@ function completeOccurrence(st, occId) {
   const r = addPoints(st, task.genre, pts);
   addHistory(st, 'task_done', task.genre, pts, `「${task.name}」を完了して ${pts}pt 獲得`);
   for (let i = 0; i < r.packs; i++) {
-    st.packs.push({ genre: task.genre, acquiredAt: Date.now(), openedAt: null, cardId: null });
+    st.packs.push({ id: newPackId(), genre: task.genre, acquiredAt: Date.now(), openedAt: null, cardId: null });
     addHistory(st, 'pack_get', task.genre, 0, `${GENRES[task.genre].name}のパックを自動獲得（100pt到達）`);
   }
   return { ok: true, points: pts, packs: r.packs, balance: r.balance };
@@ -309,8 +310,9 @@ function undoOccurrence(st, occId) {
 }
 
 /* ---------- パック開封（単一トランザクションで二重付与防止） ---------- */
+function newPackId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function openPack(st, packId) {
-  const pack = st.packs.find((p) => p.id === packId);
+  const pack = (packId && typeof packId === 'object') ? packId : st.packs.find((p) => p.id === packId);
   if (!pack || pack.openedAt) return { ok: false, reason: 'not-openable' };
   // レアリティ抽選（排出率）
   const roll = Math.random();
@@ -339,7 +341,7 @@ function convertCard(st, cardId) {
   const r = addPoints(st, card.genre, pts);
   addHistory(st, 'convert', card.genre, pts, `「${card.name}｜${card.act}」を変換して ${pts}pt 獲得`);
   for (let i = 0; i < r.packs; i++) {
-    st.packs.push({ genre: card.genre, acquiredAt: Date.now(), openedAt: null, cardId: null });
+    st.packs.push({ id: newPackId(), genre: card.genre, acquiredAt: Date.now(), openedAt: null, cardId: null });
     addHistory(st, 'pack_get', card.genre, 0, `${GENRES[card.genre].name}のパックを自動獲得（100pt到達）`);
   }
   return { ok: true, points: pts, balance: r.balance };

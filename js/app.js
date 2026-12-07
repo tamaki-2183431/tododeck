@@ -832,7 +832,7 @@ function bindSlice() {
     if (testOpen) { testOpen = false; testReveal(show); return; }
     const target = ST.packs.filter((p) => !p.openedAt && p.genre === openTargetGenre).sort((a, b) => a.id - b.id)[0];
     if (!target) { closeOpenScene(); return; }
-    const r = openPack(ST, target.id);
+    const r = openPack(ST, target);
     if (!r.ok) { closeOpenScene(); return; }
     persistState(ST).then(() => { $('#home-pack-count').textContent = ST.packs.filter((p) => !p.openedAt).length; });
     if (!ST.settings.effect || rm) { setTimeout(() => show(r.card, r.isNew), rm ? 60 : 120); return; }
@@ -1185,7 +1185,7 @@ async function initApp() {
   GENRE_KEYS.forEach((gk) => {
     while ((ST.balances[gk] || 0) >= PACK_COST) {
       ST.balances[gk] -= PACK_COST;
-      ST.packs.push({ genre: gk, acquiredAt: Date.now(), openedAt: null, cardId: null });
+      ST.packs.push({ id: newPackId(), genre: gk, acquiredAt: Date.now(), openedAt: null, cardId: null });
       addHistory(ST, 'pack_get', gk, 0, `${GENRES[gk].name}のパックを自動獲得（100pt到達）`);
       reconcileN++;
     }
@@ -1220,10 +1220,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v37'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v38'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v37: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v38: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
