@@ -1180,6 +1180,17 @@ async function initApp() {
       setTimeout(() => toast('お詫び：整合性エラーで失われた残高を復元し、200ptを進呈しました'), 1200);
     }
   }
+  // v1.10: 残高あっても未発行のパックを起動時に清算（補償経由の残高復元等で取りこぼされた分）
+  let reconcileN = 0;
+  GENRE_KEYS.forEach((gk) => {
+    while (packCount(ST.balances, ST.deficit, gk) >= PACK_COST) {
+      ST.deficit[gk] = (ST.deficit[gk] || 0) + PACK_COST;
+      ST.packs.push({ genre: gk, acquiredAt: Date.now(), openedAt: null, cardId: null });
+      addHistory(ST, 'pack_get', gk, 0, `${GENRES[gk].name}のパックを自動獲得（100pt到達）`);
+      reconcileN++;
+    }
+  });
+  if (reconcileN > 0) setTimeout(() => toast(`${reconcileN}個のパックが獲得できます（カード一覧から開封してください）`), 2000);
   ensureOccurrencesForAll();
   const expiredN = expirePending(ST, todayKey(), nowHHMM());
   await persistState(ST);
@@ -1209,10 +1220,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v35'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v36'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v35: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v36: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
