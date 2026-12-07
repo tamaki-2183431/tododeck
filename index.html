@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=29">
+<link rel="stylesheet" href="css/style.css?v=33">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -69,7 +69,7 @@
 
   <!-- ===== タスク登録・編集 ===== -->
   <section id="screen-taskform" class="screen">
-    <div class="app-header"><div class="logo-mini" id="taskform-title">新しいタスク</div></div>
+    <div class="app-header"><div class="logo-mini" id="taskform-title">新しいタスク</div><button class="btn quick-save" id="btn-task-quick-save" type="button" aria-label="登録して完了" title="登録"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 6.8" fill="none" stroke="#FBF6EC" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="pad">
       <form id="taskform" onsubmit="return false">
         <div class="field">
@@ -78,7 +78,7 @@
         </div>
         <div class="field">
           <label>ジャンル</label>
-          <div class="row" id="genre-chips"></div>
+          <select name="t-genre" id="t-genre" aria-label="ジャンル"></select>
         </div>
         <div class="field">
           <label>予定工数（15分刻み・最大300分）</label>
@@ -301,7 +301,7 @@
 <script src="js/cards.js"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=28"></script>
+<script src="js/app.js?v=33"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>

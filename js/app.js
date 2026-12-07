@@ -102,7 +102,7 @@ function renderHome() {
   list.innerHTML = '';
   const sorted = todays.sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || a.id.localeCompare(b.id));
   if (!sorted.length) {
-    list.innerHTML = '<div class="empty-note">今日のタスクはまだありません<br>下の「タスク」から追加できます</div>';
+    list.innerHTML = '<div class="empty-note">今日のタスクはまだありません<br>右上の「＋追加」ボタンから登録できます<br><button class="chip" id="btn-empty-add" type="button" style="margin-top:10px">＋ タスクを追加</button></div>';
   }
   sorted.slice(0, 8).forEach((o) => list.appendChild(taskItemEl(o, true)));
   if (sorted.length > 8) {
@@ -200,7 +200,6 @@ function openTaskForm(taskId) {
   editingTaskId = taskId || null;
   const f = $('#taskform');
   f.reset();
-  $$('#genre-chips .chip').forEach((c) => c.classList.remove('on'));
   if (taskId) {
     const t = ST.tasks[taskId];
     f['t-name'].value = t.name;
@@ -218,14 +217,14 @@ function openTaskForm(taskId) {
       f['t-repeat'].value = t.repeat.type;
       $$('#repeat-days .chip').forEach((c) => { c.classList.toggle('on', (t.repeat.days || []).includes(Number(c.dataset.d))); });
     } else f['t-repeat'].value = 'none';
-    $(`#genre-chips .chip[data-g="${t.genre}"]`).classList.add('on');
+    $('#t-genre').value = t.genre;
     $('#repeat-days').style.display = (t.repeat && (t.repeat.type === 'weekly' || t.repeat.type === 'multi')) ? 'flex' : 'none';
     $('#taskform-title').textContent = 'タスクを編集';
     $('#btn-task-delete').style.display = '';
   } else {
     $('#taskform-title').textContent = '新しいタスク';
     $('#btn-task-delete').style.display = 'none';
-    $('#genre-chips .chip[data-g="chores"]').classList.add('on');
+    $('#t-genre').value = 'chores';
     $('#t-minutes').value = 15;
     $('#repeat-days').style.display = 'none';
   }
@@ -239,8 +238,7 @@ function updatePtsPreview() {
   $('#pts-preview').style.color = v ? '' : 'var(--danger)';
 }
 function selectedGenre() {
-  const on = $('#genre-chips .chip.on');
-  return on ? on.dataset.g : 'chores';
+  return $('#t-genre').value || 'chores';
 }
 function saveTaskFromForm() {
   const f = $('#taskform');
@@ -1041,20 +1039,17 @@ function bindEvents() {
   $('#btn-home-add').addEventListener('click', () => { taskFormReturn = 'home'; openTaskForm(null); });
   $('#btn-task-cancel').addEventListener('click', () => showScreen(taskFormReturn));
   $('#btn-task-save').addEventListener('click', saveTaskFromForm);
+  $('#btn-task-quick-save').addEventListener('click', saveTaskFromForm);
   $('#btn-task-delete').addEventListener('click', deleteTask);
   $$('.task-filter .chip').forEach((c) => c.addEventListener('click', () => { taskFilter = c.dataset.f; renderTasks(); }));
   $$('.record-filter .chip').forEach((c) => c.addEventListener('click', () => { recordFilter = c.dataset.f; renderRecords(); }));
 
-  // ジャンル選択チップ
-  const gc = $('#genre-chips');
+  // ジャンル選択プルダウン
+  const gs = $('#t-genre');
   GENRE_KEYS.forEach((gk) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.dataset.g = gk;
-    b.innerHTML = `<span class="gp-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${GENRES[gk].color};margin-right:5px;vertical-align:middle"></span>${GENRES[gk].name}`;
-    b.addEventListener('click', () => { $$('#genre-chips .chip').forEach((x) => x.classList.remove('on')); b.classList.add('on'); });
-    gc.appendChild(b);
+    const o = document.createElement('option');
+    o.value = gk; o.textContent = GENRES[gk].name;
+    gs.appendChild(o);
   });
   // 予定工数プルダウン（15分刻み・300分まで）
   const ms = $('#t-minutes');
@@ -1196,6 +1191,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v29'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v33'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
+
+/* ===== v33: ホームUI改善（導線統一・ジャンル行整理） ===== */
+document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
+(function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
