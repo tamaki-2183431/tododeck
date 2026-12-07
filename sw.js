@@ -1,5 +1,5 @@
 /* ToDoDeck Service Worker - cache-first for offline use */
-const VERSION = 'v41';
+const VERSION = 'v42';
 const CACHE = `tododeck-${VERSION}`;
 const ASSETS = [
   './', './index.html', './manifest.json',
@@ -33,7 +33,7 @@ const ASSETS = [
   './img/cards/29a8fc5df5cf561b4753.png',
   './img/cards/6a969eb62cbd3b2f2eef.png',
   './img/cards/a3c32a5c18e5b6c7146b.png',
-  './img/cards/0e5db2999989b84e4ba7.png',
+  './img/cards/f97b0cfe4cede51d2b22.png',
   './img/cards/a8c42675f289a27a3941.png',
   './img/cards/279673fee520596a1d62.png',
   './img/cards/a55b2bcb47efe5f37026.png',
