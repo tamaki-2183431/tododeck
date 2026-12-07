@@ -1228,10 +1228,41 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v42'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v43'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v42: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v43: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
+
+/* v1.14: 設定 → すべてのデータを初期化（サイン必須の確認画面つき） */
+(function () {
+  const SIGN = '初期化に同意します';
+  const btn = document.getElementById('btn-init-data');
+  const ov = document.getElementById('overlay-init');
+  if (!btn || !ov) return;
+  const inp = document.getElementById('init-sign');
+  const run = document.getElementById('btn-init-run');
+  const cancel = document.getElementById('btn-init-cancel');
+  const setRun = () => {
+    const ok = inp.value.trim() === SIGN;
+    run.disabled = !ok;
+    run.style.background = ok ? '#B65E47' : '#C9B8A8';
+  };
+  btn.addEventListener('click', () => { inp.value = ''; setRun(); ov.style.display = 'flex'; });
+  cancel.addEventListener('click', closeOverlay);
+  inp.addEventListener('input', setRun);
+  run.addEventListener('click', async () => {
+    if (inp.value.trim() !== SIGN || !ST) return;
+    run.disabled = true;
+    try {
+      const names = ['tasks', 'occurrences', 'packs', 'owned', 'history', 'meta'];
+      await tx(names, 'readwrite', (s) => names.forEach((n) => s[n] && s[n].clear()));
+      location.reload();
+    } catch (e) {
+      run.disabled = false;
+      toast('初期化に失敗しました: ' + e);
+    }
+  });
+})();

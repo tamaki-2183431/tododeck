@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=42">
+<link rel="stylesheet" href="css/style.css?v=43">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -212,7 +212,11 @@
         </div>
       </div>
     </div>
-  </section>
+      <div style="margin-top:20px;padding:18px 0 4px;border-top:1px solid #E3D9CB">
+      <div style="font-size:12px;color:#8C7A6B;letter-spacing:.08em;margin-bottom:8px">危険な操作</div>
+      <button id="btn-init-data" style="width:100%;padding:13px 16px;border:1px solid #D9A08C;background:#FDF3EE;color:#B65E47;border-radius:14px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 7 H19.5 M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 V7 M6.5 7 L7.6 19 a2 2 0 0 0 2 1.8 h4.8 a2 2 0 0 0 2-1.8 L17.5 7 M10 11 V17 M14 11 V17"/></svg>すべてのデータを初期化</button>
+    </div>
+</section>
 
   <!-- ===== 下部ナビ ===== -->
   <nav class="bottom-nav">
@@ -298,10 +302,22 @@
   <div id="toast"></div>
 </div>
 
-<script src="js/cards.js?v=42"></script>
+<div id="overlay-init" class="overlay" style="z-index:80;display:none">
+  <div style="background:#FFFDF8;border:1px solid #E3D9CB;border-radius:18px;padding:22px 20px;width:88%;max-width:330px;box-shadow:0 12px 32px rgba(80,60,40,.18)">
+    <div style="font-size:16px;font-weight:700;color:#86755F;margin-bottom:10px">すべてのデータを初期化</div>
+    <p style="font-size:13px;line-height:1.7;color:#8C7A6B;margin:0 0 6px">タスク・カード・パック・ポイント・履歴の<strong style="color:#B65E47">すべてが削除</strong>されます。この操作は取り消せません。</p>
+    <p style="font-size:12px;line-height:1.6;color:#8C7A6B;margin:0 0 14px">同意する場合は、下の欄に<b>「初期化に同意します」</b>と入力してサインしてください。</p>
+    <input id="init-sign" type="text" autocomplete="off" placeholder="初期化に同意します" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #D8CCBC;border-radius:10px;font-size:14px;color:#4A4034;background:#fff;margin-bottom:12px">
+    <div style="display:flex;gap:10px">
+      <button id="btn-init-cancel" style="flex:1;padding:12px;border:1px solid #D8CCBC;background:#fff;color:#86755F;border-radius:12px;font-size:14px;font-weight:600">キャンセル</button>
+      <button id="btn-init-run" disabled style="flex:1.4;padding:12px;border:none;background:#C9B8A8;color:#fff;border-radius:12px;font-size:14px;font-weight:700">初期化を実行</button>
+    </div>
+  </div>
+</div>
+<script src="js/cards.js?v=43"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=42"></script>
+<script src="js/app.js?v=43"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>
