@@ -1228,10 +1228,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v39'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v40'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v39: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v40: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
