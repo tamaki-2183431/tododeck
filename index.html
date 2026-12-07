@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#C49A70">
+<meta name="theme-color" content="#C89263">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ToDoDeck">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=29">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -128,6 +128,10 @@
         <div class="coll-rate" id="coll-rate"></div>
         <div class="progress-track"><div class="progress-fill" id="coll-bar" style="width:0%"></div></div>
       </div>
+      <div class="panel">
+        <div class="panel-title">ジャンル別コンプリート率</div>
+        <div id="genre-completion"></div>
+      </div>
       <div class="row" id="genre-filter" style="margin-bottom:8px"></div>
       <div class="row" id="rarity-filter" style="margin-bottom:14px"></div>
       <div class="card-grid" id="card-grid"></div>
@@ -241,21 +245,27 @@
       <div class="overlay-actions"><button class="btn ghost" id="btn-cd-close" style="color:#F5EFE5;border-color:#F5EFE5">とじる</button></div>
     </div>
   </div>
-
-  <!-- ===== パック開封シーン ===== -->
+  <!-- ===== パック開封シーン（引き継ぎ書 §6/§7: 上部スライス・スキップなし） ===== -->
   <div id="open-scene" class="open-scene" style="display:none">
-    <div id="open-stage" style="display:flex;flex-direction:column;align-items:center">
-      <div class="open-pack float" id="open-pack">
-        <div class="pack-body">
-          <div class="pk-label" id="open-pack-label"></div>
-          <div class="pk-logo">ToDoDeck</div>
-        </div>
-        <div class="pack-strip" id="pack-strip"><span>封</span></div>
+    <button class="os-sound" id="os-sound" type="button" aria-label="効果音のON/OFF">♪</button>
+    <div id="open-stage" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1">
+      <div class="slice-wrap" id="slice-wrap">
+        <div class="sp-light" id="sp-light"></div>
+        <div class="sp-card" id="sp-card"><img id="sp-card-img" alt=""></div>
+        <div class="sp-body" id="sp-body"><img id="sp-body-img" alt="" draggable="false"></div>
+        <div class="sp-lid" id="sp-lid"><img id="sp-lid-img" alt="" draggable="false"></div>
+        <div class="sp-trail" id="sp-trail"></div>
+        <div class="sp-cutline" id="sp-cutline"></div>
+        <div class="sp-guide" id="sp-guide"><span class="sg-line"></span></div>
+        <div class="sp-sparks" id="sp-sparks"></div>
+        <div class="sp-blade" id="sp-blade"></div>
+        <div class="sp-flash" id="sp-flash"></div>
       </div>
-      <div class="swipe-hint" id="swipe-hint">パックの封を横にスワイプ！</div>
     </div>
+    <div class="swipe-cue" id="swipe-cue">切り取り線をスワイプ <span class="cue-arrows">→</span></div>
+    <div class="swipe-hint" id="swipe-hint">横にスワイプして封を切ろう！<br><span style="font-size:11px;opacity:.7">（タップでも切れます）</span></div>
     <div id="open-result" style="display:none">
-      <div class="reveal-card">
+      <div class="reveal-card" id="reveal-zoomer">
         <div class="flip-scene">
           <div class="flip-card" id="reveal-flip">
             <div class="flip-face front"><img id="reveal-front" alt=""></div>
@@ -270,16 +280,19 @@
             </div>
           </div>
         </div>
+        <div class="overlay-hint" id="reveal-info"></div>
       </div>
-      <div class="overlay-hint" id="reveal-info"></div>
-      <div class="overlay-hint">タップで裏面を表示</div>
-      <div class="open-actions">
-        <button class="btn ghost" id="btn-open-close" style="color:#F5EFE5;border-color:#F5EFE5">とじる</button>
-      </div>
+      <div class="rv-cue" id="rv-cue"><span id="rv-cue-text"></span></div>
+      <button class="rv-swipeup" id="rv-swipeup" type="button" aria-label="図鑑を開く"><span class="rv-chevron">▲</span><span class="rv-grab"></span></button>
+      <button class="rv-close" id="rv-close" type="button" aria-label="閉じる">×</button>
     </div>
-    <div class="particles"></div>
+    <div id="coll-sheet">
+      <div class="cs-grab"></div>
+      <h3>図鑑に仲間が増えたよ！</h3>
+      <div class="cs-grid" id="cs-grid"></div>
+      <button class="btn" id="btn-sheet-close" style="width:100%;margin-top:10px">とじる</button>
+    </div>
     <div class="reveal-flash" id="reveal-flash"></div>
-    <button class="btn ghost" id="btn-open-skip" style="position:absolute;top:20px;right:16px;color:#F5EFE5;border-color:#F5EFE5;z-index:30">スキップ</button>
   </div>
 
   <div id="toast"></div>
@@ -288,7 +301,7 @@
 <script src="js/cards.js"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=28"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>

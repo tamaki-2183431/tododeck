@@ -1,6 +1,6 @@
 /* ToDoDeck - 落ち着いたかわいいベースUI */
 :root {
-  --main: #C49A70;
+  --main: #C89263;
   --bg: #F5EFE5;
   --text: #80664F;
   --accent: #82917A;
@@ -120,9 +120,9 @@ button { font-family: inherit; }
 /* ===== カード図鑑 ===== */
 .coll-rate { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .coll-rate b { color: var(--main); font-size: 18px; }
-.card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.cgrid-cell { position: relative; cursor: pointer; }
-.cgrid-cell img { width: 100%; display: block; border-radius: 10px; box-shadow: 0 2px 6px rgba(107, 82, 50, .18); }
+.card-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.cgrid-cell { position: relative; cursor: pointer; width: calc((100% - 20px) / 3); overflow: hidden; border-radius: 10px; }
+.cgrid-cell img { width: 100%; display: block; aspect-ratio: 63/88; object-fit: cover; box-shadow: 0 2px 6px rgba(107, 82, 50, .18); }
 .cgrid-cell.unowned img { filter: grayscale(1) brightness(1.06) opacity(0.45); }
 .cgrid-cell.unowned::after {
   content: '?'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -267,3 +267,301 @@ details.panel[open] summary { margin-bottom: 12px; }
 .overlay-actions { margin-top: 12px; }
 
 .brand-mark { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; flex: 0 0 auto; }
+
+/* ===== テストモード（?test=1） ===== */
+#test-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 78px);z-index:85;display:flex;gap:8px;align-items:center;background:rgba(45,32,20,.93);color:#F5EFE5;padding:8px 12px;border-radius:16px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#test-bar .tb-label{font-weight:700;letter-spacing:.05em}
+#test-bar button{border:1px solid rgba(245,239,229,.55);background:transparent;color:#F5EFE5;border-radius:10px;padding:6px 10px;font-size:12px}
+#test-bar button:active{background:rgba(245,239,229,.2)}
+
+/* ===== デザイントークン追加分（引き継ぎ書 v1.0 §2・パック/開封/reveal用） ===== */
+:root {
+  --ink: #3E2F26; --sub: #8C7A6B; --main-deep: #A9764C; --gold: #C9A227;
+  --paper: #FBF6EC; --track-c: #EFE6D5; --slice-glow: #F5E3C4;
+  --ease-std: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.9, 0.3);
+  --shadow-sm2: 0 1px 2px rgba(62,47,38,0.05);
+  --shadow-md2: 0 2px 8px rgba(62,47,38,0.06);
+  --shadow-lg2: 0 8px 24px rgba(62,47,38,0.10);
+}
+
+/* ===== パックデザイン（§5: 300×450・2:3・アーチ窓） ===== */
+.packcard{position:relative;width:100%;aspect-ratio:182/451;border-radius:16px;overflow:hidden;
+  user-select:none;-webkit-user-select:none}
+.packcard img{width:100%;height:100%;display:block;object-fit:cover}
+.pk-crimp{flex:0 0 auto;height:6%;background:repeating-linear-gradient(90deg,var(--pcd) 0 7px,var(--pc) 7px 14px);opacity:.9}
+.pk-band{flex:0 0 auto;height:8.5%;background:#F7EFDF;color:#5A4632;font-weight:800;font-size:13px;
+  display:flex;align-items:center;justify-content:center;gap:6px;letter-spacing:.02em}
+.pk-band .pk-motif{width:15px;height:15px;color:var(--pcd);flex:0 0 auto}
+.pk-band .pk-motif svg{width:100%;height:100%;display:block}
+.pk-arch{flex:1 1 auto;align-self:center;width:78%;margin-top:9px;border-radius:999px 999px 6px 6px;
+  position:relative;overflow:hidden;background:linear-gradient(180deg,#FFFDF6,var(--pcl));
+  border:2.5px solid var(--pcd);box-shadow:inset 0 0 12px rgba(255,255,255,.6)}
+.pk-burst{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg,rgba(201,162,39,.18) 0deg .5deg,transparent .5deg 7deg)}
+.pk-face{position:absolute;left:50%;top:14%;width:112%;transform:translateX(-50%);display:block}
+.pk-plate{flex:0 0 auto;height:6.5%;display:flex;align-items:center;justify-content:center}
+.pk-plate span{background:#F7EFDF;border:1px solid var(--pcd);color:#5A4632;font-size:11px;font-weight:700;
+  padding:2px 14px;border-radius:999px;letter-spacing:.08em}
+.pk-logo{flex:0 0 auto;height:5.5%;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:13px;letter-spacing:.14em;color:var(--gold)}
+.pk-seal{position:absolute;top:11%;right:8%;width:14%;aspect-ratio:1;border-radius:50%;z-index:5;
+  background:radial-gradient(circle at 35% 30%,#E8D27A,var(--gold));
+  box-shadow:0 1px 4px rgba(0,0,0,.25),inset 0 0 0 2px rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center}
+.pk-seal::after{content:'封';color:#FFF;font-weight:800;font-size:11px}
+.pk-gloss{position:absolute;inset:0;z-index:5;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.12) 42%,transparent 55%)}
+.pk-grain{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:.035;
+  background:repeating-linear-gradient(0deg,#3E2F26 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#3E2F26 0 1px,transparent 1px 3px)}
+
+/* パック棚（所持画面 §5.4） */
+#pack-list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px 14px;padding:4px 2px}
+.pack-shelf-item{position:relative;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:center}
+.pack-shelf-item .packcard{box-shadow:var(--shadow-lg2),0 0 22px rgba(201,162,39,.38);transition:transform .2s var(--ease-std)}
+.pack-shelf-item:active .packcard{transform:translateY(-2px) scale(1.01)}
+.pack-shelf-item .ps-badge{position:absolute;top:-7px;right:-4px;z-index:7;background:var(--gold);color:#FFF;
+  font-weight:800;font-size:12px;border-radius:999px;padding:3px 9px;box-shadow:var(--shadow-sm2)}
+.ps-pill{background:#FFF;border:1px solid var(--gold);color:#A8842C;font-weight:700;font-size:11px;
+  border-radius:999px;padding:4px 12px}
+
+/* ===== 開封シーン（§6: 上部スライス・rotate/skew禁止・縦方向のみ） ===== */
+.open-scene{background:linear-gradient(180deg,#2A1E17,#4A352A)}
+.os-sound{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:16px;z-index:30;
+  background:transparent;border:1.5px solid rgba(245,227,196,.6);color:#F5E3C4;border-radius:999px;
+  width:44px;height:44px;font-size:17px}
+.os-sound.off{opacity:.45}
+#open-stage{width:100%;touch-action:pan-y}
+.slice-wrap{position:relative;width:min(78vw,300px);aspect-ratio:300/420;margin:0 auto;
+  filter:drop-shadow(0 12px 30px rgba(0,0,0,.45));touch-action:none;user-select:none;-webkit-user-select:none}
+.sp-lid{position:absolute;top:0;left:0;right:0;height:7%;z-index:2;border-radius:16px 16px 0 0;
+  background:repeating-linear-gradient(90deg,var(--pcd) 0 7px,var(--pc) 7px 14px);
+  box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sp-body{position:absolute;top:7%;left:0;right:0;bottom:0;z-index:1;overflow:hidden;
+  border-radius:0 0 16px 16px;background:linear-gradient(180deg,#F8F1E0,#EFE4CC);
+  display:flex;flex-direction:column;box-shadow:inset 0 0 0 1px rgba(201,162,39,.25)}
+.sp-body .pk-band{box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sp-light{position:absolute;top:7%;left:8%;right:8%;bottom:0;z-index:0;opacity:0;
+  background:radial-gradient(circle at 50% 30%,rgba(245,227,196,.95),rgba(245,227,196,0) 70%)}
+.sp-light.on{opacity:1;transition:opacity .4s}
+.sp-card{position:absolute;top:20%;left:50%;width:84%;transform:translateX(-50%);z-index:3;opacity:0}
+.sp-card img{width:100%;display:block;border-radius:10px;box-shadow:0 10px 34px rgba(0,0,0,.5)}
+.sp-card.on{opacity:1;transition:opacity .45s var(--ease-std)}
+.sp-blade{position:absolute;top:-2%;bottom:-2%;width:1.5px;z-index:4;left:0;opacity:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent,#F2C96B 20%,#FFF 50%,#F2C96B 80%,transparent);
+  box-shadow:0 0 12px #F2C96B}
+.sp-cutline{position:absolute;left:0;right:0;top:7%;height:4px;z-index:5;opacity:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.95) 0 3px,rgba(201,162,39,.9) 3px 4px)}
+.slice-wrap.cutting .sp-lid{transform:translateY(-140%);transition:transform .42s var(--ease-exit)}
+.slice-wrap.cutting .sp-body{transform:translateY(140%);transition:transform .46s var(--ease-exit)}
+.reveal-flash{z-index:8}
+
+/* リビール（§7） */
+#reveal-zoomer{will-change:transform;touch-action:pan-y pinch-zoom}
+.rv-chips{display:flex;gap:8px;justify-content:center;margin-top:14px;z-index:20;flex-wrap:wrap;padding:0 16px}
+.rv-chip{border:1px solid rgba(245,227,196,.55);background:rgba(245,227,196,.12);color:#F5E3C4;
+  border-radius:999px;padding:10px 14px;font-size:12px;min-height:44px;cursor:pointer}
+.rv-swipeup{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);left:50%;transform:translateX(-50%);
+  z-index:20;display:flex;flex-direction:column;align-items:center;gap:3px;color:#F5E3C4;font-size:11px;
+  background:none;border:none;cursor:pointer;padding:6px 20px}
+.rv-grab{width:44px;height:5px;border-radius:999px;background:rgba(245,227,196,.55)}
+.rv-chevron{font-size:12px;line-height:1;animation:chev 1.6s ease-in-out infinite}
+@keyframes chev{0%,100%{transform:translateY(0);opacity:.6}50%{transform:translateY(-5px);opacity:1}}
+.open-actions{bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
+
+/* 図鑑シート */
+#coll-sheet{position:absolute;left:0;right:0;bottom:0;top:11%;z-index:25;background:var(--paper);
+  border-radius:18px 18px 0 0;transform:translateY(100%);transition:transform .52s var(--ease-std);
+  display:flex;flex-direction:column;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 14px);
+  box-shadow:0 -8px 30px rgba(0,0,0,.35)}
+#coll-sheet.show{transform:translateY(0)}
+.cs-grab{width:48px;height:5px;border-radius:999px;background:#D8CCB4;margin:0 auto 10px;flex:0 0 auto}
+#coll-sheet h3{margin:0 0 10px;font-size:16px;color:var(--ink);font-weight:800;flex:0 0 auto}
+.cs-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start;-webkit-overflow-scrolling:touch}
+.cs-cell{position:relative;border-radius:8px;overflow:hidden;background:var(--track-c);box-shadow:var(--shadow-sm2)}
+.cs-cell img{width:100%;display:block}
+.cs-cell.unowned img{filter:grayscale(1) brightness(1.05) opacity(.45)}
+.cs-cell.pulse-gold{border-radius:10px;animation:goldPulse 1.2s ease-in-out infinite}
+@keyframes goldPulse{0%,100%{box-shadow:0 0 6px rgba(201,162,39,.5)}50%{box-shadow:0 0 18px rgba(201,162,39,.95)}}
+
+/* reduced-motion: 全演出を opacity クロスフェードへ（§2.6） */
+@media (prefers-reduced-motion: reduce){
+  .open-pack.float,.swipe-hint,.rv-chevron{animation:none}
+  .slice-wrap.cutting .sp-lid,.slice-wrap.cutting .sp-body{transition:opacity .4s;transform:none;opacity:0}
+  .reveal-card{animation:none}
+  #coll-sheet{transition:opacity .3s}
+  #coll-sheet{transform:translateY(0)}
+  #coll-sheet:not(.show){opacity:0}
+}
+
+/* ===== パック画像版・開封強化（火花・ガイド・シェイク） ===== */
+.slice-wrap{aspect-ratio:600/1600;width:min(52vw,205px)}
+.sp-lid{overflow:hidden}
+.sp-lid img{position:absolute;left:0;top:0;width:100%;display:block}
+.sp-body img{position:absolute;left:0;width:100%;display:block}
+.sp-guide{position:absolute;left:3%;right:3%;top:7%;z-index:5;pointer-events:none}
+.sg-line{position:absolute;left:0;right:0;top:-1px;border-top:2px dashed rgba(201,162,39,.95);
+  filter:drop-shadow(0 0 5px rgba(242,201,107,.9))}
+.sg-label{position:absolute;top:7px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  background:rgba(42,30,23,.88);color:#F5E3C4;font-size:11px;font-weight:700;padding:5px 12px;
+  border-radius:999px;animation:chev 1.6s ease-in-out infinite}
+.sp-sparks{position:absolute;inset:0;z-index:6;pointer-events:none}
+.spark{position:absolute;border-radius:50%;background:radial-gradient(circle,#FFF6D8,#F2C96B);
+  box-shadow:0 0 6px rgba(242,201,107,.9);pointer-events:none;opacity:0}
+@keyframes shakeY{0%,100%{transform:translateY(0)}25%{transform:translateY(-4px)}55%{transform:translateY(3px)}80%{transform:translateY(-2px)}}
+.slice-wrap.shake{animation:shakeY .32s}
+#open-result .flip-scene{width:min(86vw,330px)}
+/* ジャンル別コンプリート率 */
+.gc-row{display:flex;align-items:center;gap:8px;margin:7px 0}
+.gc-name{width:100px;font-size:11.5px;white-space:nowrap;flex-shrink:0}
+.gc-row .gp-track{flex:1}
+.gc-val{width:46px;text-align:right;font-size:11px;color:var(--sub);font-weight:700;flex-shrink:0}
+
+/* ===== 開封演出 仕様書対応 (STEP1/2/3) ===== */
+@keyframes packPop{0%{transform:scale(.62);opacity:0}62%{transform:scale(1.05);opacity:1}100%{transform:scale(1)}}
+.slice-wrap.enter{animation:packPop .62s var(--ease-std) both}
+@keyframes lightPulse{0%,100%{opacity:.5}50%{opacity:.95}}
+.slice-wrap.enter .sp-light{animation:lightPulse 2.4s ease-in-out .7s infinite}
+#open-stage{transition:transform .62s var(--ease-std)}
+#open-stage.zoomed{transform:scale(1.22) translateY(9%)}
+@keyframes sgSlide{0%,100%{transform:translateX(-9px);opacity:.45}50%{transform:translateX(9px);opacity:1}}
+.sg-arrows{position:absolute;left:50%;top:-24px;transform:translateX(-50%);color:#C9A227;font-size:14px;letter-spacing:10px;white-space:nowrap;animation:sgSlide 1.4s ease-in-out infinite;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.sp-flash{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 7%,rgba(255,244,214,.95),rgba(255,244,214,0) 62%)}
+.sp-flash.on{animation:flashFade .45s ease-out both}
+@keyframes flashFade{0%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){#open-stage.zoomed{transform:none}.slice-wrap.enter{animation:none}}
+
+/* ===== v16: 光の切断線・演出強化・アニメーションUI ===== */
+.sp-guide .sg-line{border:none !important;height:2.5px;border-radius:3px;position:relative;overflow:hidden;
+  background:linear-gradient(90deg,rgba(255,236,180,0),#FFE9A8 16%,#FFF7E0 50%,#FFE9A8 84%,rgba(255,236,180,0));
+  box-shadow:0 0 8px rgba(255,220,130,.95),0 0 20px rgba(255,200,80,.55)}
+.sp-guide .sg-line::after{content:'';position:absolute;top:0;left:-35%;width:35%;height:100%;
+  background:linear-gradient(90deg,transparent,#FFF,transparent);animation:beamShine 1.5s linear infinite}
+@keyframes beamShine{0%{left:-35%}100%{left:105%}}
+.sp-cutline{height:3px;border-radius:3px;border:none;
+  background:linear-gradient(90deg,rgba(255,240,190,0),#FFF3C4 14%,#FFFFFF 50%,#FFF3C4 86%,rgba(255,240,190,0));
+  box-shadow:0 0 12px rgba(255,228,150,.95),0 0 32px rgba(255,200,90,.6);
+  transform:scaleX(0);transform-origin:left center;transition:opacity .15s}
+.sp-cutline.run{animation:beamRun .34s cubic-bezier(.2,.85,.3,1) forwards}
+@keyframes beamRun{0%{transform:scaleX(0)}72%{transform:scaleX(1.05)}100%{transform:scaleX(1)}}
+@keyframes shakeY2{0%,100%{transform:translateY(0)}16%{transform:translateY(-10px)}34%{transform:translateY(8px)}52%{transform:translateY(-6px)}70%{transform:translateY(4px)}86%{transform:translateY(-2px)}}
+.slice-wrap.shake{animation:shakeY2 .38s cubic-bezier(.3,.6,.4,1)}
+.swipe-hint{position:absolute;left:0;right:0;bottom:6.5%;text-align:center;pointer-events:none;z-index:6}
+#open-result{position:relative}
+.rv-close{position:absolute;top:calc(env(safe-area-inset-top,0px) + 64px);right:14px;z-index:60;width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(245,239,229,.26);background:rgba(30,20,14,.35);color:rgba(245,239,229,.8);font-size:19px;line-height:1;
+  cursor:pointer;backdrop-filter:blur(3px);transition:transform .15s,background .2s}
+.rv-close:active{transform:scale(.9);background:rgba(30,20,14,.6)}
+.rv-cue{position:absolute;left:50%;bottom:78.0px;transform:translateX(-50%) translateY(8px);opacity:0;z-index:6;pointer-events:none;
+  transition:opacity .38s var(--ease-std),transform .38s var(--ease-std);
+  background:rgba(30,20,14,.5);border:1px solid rgba(201,162,39,.4);color:#F5EFE5;font-size:12px;letter-spacing:.08em;
+  padding:7px 18px;border-radius:999px;backdrop-filter:blur(4px);white-space:nowrap}
+.rv-cue.show{opacity:.92;transform:translateX(-50%) translateY(0)}
+
+/* ===== v17: 虹色切断線・パック外ガイド・閃光強化・高速分離 ===== */
+.sp-guide .sg-line{height:3px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),#FF8A8A 13%,#FFC46B 29%,#F9F871 43%,#8CE99A 57%,#7CC8FF 72%,#C79BFF 87%,rgba(255,255,255,0));
+  box-shadow:0 0 10px rgba(255,255,255,.9),0 0 26px rgba(255,190,120,.6);
+  animation:hueShift 2.6s linear infinite}
+@keyframes hueShift{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
+.swipe-cue{position:absolute;left:0;right:0;top:11%;text-align:center;pointer-events:none;z-index:6;
+  color:#F5EFE5;font-size:14px;letter-spacing:.06em;text-shadow:0 1px 5px rgba(0,0,0,.7)}
+.cue-arrows{display:inline-block;color:#C9A227;font-size:14px;letter-spacing:10px;margin-right:8px;
+  animation:sgSlide 1.4s ease-in-out infinite;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+@keyframes flashFade{0%{opacity:1;transform:scale(.35)}70%{opacity:.95;transform:scale(1.05)}100%{opacity:0;transform:scale(1.15)}}
+.slice-wrap.cutting .sp-lid{transition:transform .3s var(--ease-exit)}
+.slice-wrap.cutting .sp-body{transition:transform .32s var(--ease-exit)}
+
+/* ===== v17.1: 画像パック透明化対応 ===== */
+.sp-lid{background:transparent !important;box-shadow:none !important}
+.sp-body{background:transparent !important;box-shadow:none !important}
+
+.sp-guide .sg-line{display:block;position:relative;}
+
+/* ===== v18: 縦線廃止→白筋トレース・演出をじっくり化 ===== */
+.sp-blade{display:none !important}
+.sp-trail{position:absolute;left:0;top:11%;height:4px;width:0%;z-index:6;pointer-events:none;border-radius:4px;opacity:0;transition:opacity .15s;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.45) 55%,#FFFFFF 94%);
+  box-shadow:0 0 10px rgba(255,255,255,.95),0 0 26px rgba(255,255,255,.6)}
+.sp-flash.on{animation:flashFade .72s ease-out both}
+.slice-wrap.cutting .sp-lid{transition:transform .55s var(--ease-exit)}
+.slice-wrap.cutting .sp-body{transition:transform .58s var(--ease-exit)}
+.sp-card.on{transition:opacity .7s var(--ease-std)}
+.slice-wrap.shake{animation:shakeY2 .5s cubic-bezier(.3,.6,.4,1)}
+
+/* ===== v19: 白筋を派手に・演出をさらにじっくり・キューをライン近くへ ===== */
+.sp-trail{height:6px;box-shadow:0 0 12px rgba(255,255,255,1),0 0 32px rgba(255,238,190,.85)}
+.sp-trail::after{content:'';position:absolute;right:-5px;top:50%;width:18px;height:18px;border-radius:50%;
+  background:radial-gradient(circle,#FFF 0%,rgba(255,255,255,.75) 40%,rgba(255,255,255,0) 72%);
+  animation:headPulse .5s ease-in-out infinite alternate}
+@keyframes headPulse{0%{transform:translateY(-50%) scale(.7);opacity:.75}100%{transform:translateY(-50%) scale(1.35);opacity:1}}
+.sp-trail.burst{animation:trailBurst .55s ease-out both}
+@keyframes trailBurst{0%{transform:scaleY(1);filter:brightness(1)}38%{transform:scaleY(2.8);filter:brightness(1.7)}100%{transform:scaleY(1);filter:brightness(1.1)}}
+.sp-flash.on{animation:flashFade 1s ease-out both}
+@keyframes flashFade{0%{opacity:1;transform:scale(.4)}60%{opacity:.98;transform:scale(1.08)}100%{opacity:0;transform:scale(1.22)}}
+.slice-wrap.cutting .sp-lid{transition:transform .8s var(--ease-exit) .2s}
+.slice-wrap.cutting .sp-body{transition:transform .85s var(--ease-exit) .2s}
+@keyframes cardRise{0%{opacity:0;transform:translate(-50%,70px)}55%{opacity:1}100%{opacity:1;transform:translate(-50%,0)}}
+.sp-card.on{opacity:1;animation:cardRise 1s .9s var(--ease-std) both;transition:none}
+@media (prefers-reduced-motion: reduce){.sp-card.on{animation:none;opacity:1;transform:translateX(-50%)}}
+#open-stage{transition:transform .85s var(--ease-std)}
+
+/* ===== v20: 上片をちゃんと飛ばす・一拍置いてぱっと分離 ===== */
+.sp-lid{top:0 !important;height:11% !important;overflow:hidden}
+.sp-body{top:11% !important;overflow:hidden}
+.slice-wrap.cutting .sp-lid{transition:transform .45s var(--ease-exit) .9s}
+.slice-wrap.cutting .sp-body{transition:transform .5s var(--ease-exit) .9s}
+@keyframes cardRise{0%{opacity:0;transform:translate(-50%,70px)}55%{opacity:1}100%{opacity:1;transform:translate(-50%,0)}}
+.sp-card.on{opacity:1;animation:cardRise 1s 1.45s var(--ease-std) both;transition:none}
+
+/* ===== v21: 全体表示の一拍を確保してからぱっと分離 ===== */
+.sp-flash.on{animation:flashFade .55s ease-out both}
+@keyframes flashFade{0%{opacity:1}100%{opacity:0}}
+.slice-wrap.cutting .sp-lid{transition:transform .45s var(--ease-exit) 1.6s}
+.slice-wrap.cutting .sp-body{transition:transform .5s var(--ease-exit) 1.6s}
+@keyframes cardRise{0%{opacity:0;transform:translate(-50%,70px)}55%{opacity:1}100%{opacity:1;transform:translate(-50%,0)}}
+.sp-card.on{opacity:1;animation:cardRise .9s 2.15s var(--ease-std) both;transition:none}
+.rv-cue{top:calc(env(safe-area-inset-top,0px) + 84px) !important;bottom:auto !important}
+
+/* ===== v23: rv-cueをビューポート基準でカード上部の外へ ===== */
+.rv-cue{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 90px) !important;bottom:auto !important;left:50%}
+
+/* ===== v24: 分離transitionを常時有効化（即時ジャンプ防止） ===== */
+.sp-lid{transition:transform .45s var(--ease-exit) 1.6s}
+.sp-body{transition:transform .5s var(--ease-exit) 1.6s}
+
+/* ===== v26: レイアウト修正（音符左上・×右上余白・案内を上部余白・下矢印除去・カード名拡大中央揃え） ===== */
+#os-sound{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 14px) !important;left:14px !important;right:auto !important}
+.rv-close{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 14px) !important;right:14px !important}
+.rv-cue{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 24px) !important;bottom:auto !important;left:50%}
+.rv-swipeup{display:none !important}
+#reveal-info{display:block !important;text-align:center !important;font-size:26px !important;line-height:1.35 !important}
+
+/* ===== v28 ===== */
+.sp-guide .sg-line{left:50% !important;right:auto !important;width:100vw !important;transform:translateX(-50%) !important}
+body,#open-scene,#open-stage{overflow-x:hidden !important}
+#reveal-info{display:flex !important;align-items:center !important;justify-content:center !important;gap:6px !important;height:60px !important;font-size:20px !important;white-space:nowrap !important}
+#coll-sheet{max-height:88vh !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch}
+.cs-grid{grid-template-columns:repeat(3,1fr) !important;gap:12px !important;overflow-y:visible !important}
+.cs-grid > *{aspect-ratio:63/88 !important;width:100% !important;overflow:hidden;border-radius:10px}
+.cs-grid img{width:100% !important;height:100% !important;object-fit:cover !important}
+@keyframes csBlink{0%,100%{filter:none}50%{filter:drop-shadow(0 0 10px #FFD966) brightness(1.35)}}
+.cs-just{animation:csBlink .55s ease-in-out 5;z-index:2}
+
+/* ===== v29: カード+名前を下方へ・図鑑シートのタイトル/閉じるボタンを追従 ===== */
+#open-result{padding-top:140px}
+#coll-sheet{overflow:clip !important}
+#coll-sheet .cs-grid{flex:1 1 auto !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;max-height:none !important}
+
+/* ===== v29c: グリッド行高をセルに追従させ重なり解消 ===== */
+.cs-grid{grid-auto-rows:auto !important}
+.cs-grid > *{position:static !important}
+
+/* ===== v29d: 図鑑グリッドをflex-wrap化（行重なりを構造的に排除） ===== */
+.cs-grid{display:flex !important;flex-wrap:wrap !important;gap:10px !important;grid-template-rows:none !important;grid-auto-rows:auto !important}
+.cs-grid > *{width:calc((100% - 20px) / 3) !important;aspect-ratio:63/88 !important;position:relative !important;height:auto !important;overflow:hidden;border-radius:10px}
+.cs-grid img{width:100% !important;height:100% !important;object-fit:cover !important}
+
+/* ===== v29e: iOS対応——aspect-ratioはimg側へ（flexアイテム循環参照回避） ===== */
+.cs-grid{display:flex !important;flex-wrap:wrap !important;gap:10px !important;overflow-y:auto !important}
+.cs-grid > *{width:calc((100% - 20px) / 3) !important;position:relative !important;overflow:hidden !important;border-radius:10px !important;aspect-ratio:auto !important;height:auto !important}
+.cs-grid img{width:100% !important;height:auto !important;aspect-ratio:63/88 !important;object-fit:cover !important;display:block !important}

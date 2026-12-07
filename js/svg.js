@@ -99,7 +99,7 @@ function CARD_BACK_ART(card) {
   </svg>`;
 }
 
-const _k3 = '75b0fc5ba3552bfacdf020b9483b40b9';
+const _k3 = '85e813ed029850598b8210e1f47ceb4a';
 
 /* 未獲得カードのシルエットアート（実画像・名前を参照しない） */
 function CARD_SILHOUETTE_ART(card) {

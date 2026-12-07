@@ -1,6 +1,9 @@
 /* ToDoDeck - UI & 画面ロジック */
 'use strict';
 
+/* テストモード（?test=1 付きアクセス時のみ・状態変更なしの確認用） */
+const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
+
 /* ===== 状態 ===== */
 let ST = null; // {tasks, occurrences, packs, owned, histories, balances, deficit, settings}
 const $ = (sel) => document.querySelector(sel);
@@ -288,16 +291,22 @@ let cardFilterGenre = 'all';
 let cardFilterRarity = 'all';
 function renderCards() {
   const total = CARDS.length;
-  const ownedKinds = Object.keys(ST.owned).length;
+  const ownedKinds = TEST_MODE ? total : Object.keys(ST.owned).length; /* テストモードは全所持扱いで表示（ジャンル別率と整合） */
   $('#coll-rate').innerHTML = `<b>${Math.round((ownedKinds / total) * 100)}%</b><span class="muted">コンプリート率（${ownedKinds}/${total}種）</span>`;
   $('#coll-bar').style.width = `${(ownedKinds / total) * 100}%`;
+  $('#genre-completion').innerHTML = GENRE_KEYS.map((gk) => {
+    const g = GENRES[gk], cs = cardsByGenre(gk);
+    const own = cs.filter((c) => ST.owned[c.id] || TEST_MODE).length;
+    const pct = Math.round((own / cs.length) * 100);
+    return `<div class="gc-row"><span class="gp-dot" style="background:${g.color}"></span><span class="gc-name">${g.name}</span><div class="gp-track"><div class="gp-fill" style="width:${pct}%;background:${g.color}"></div></div><span class="gc-val">${own}/${cs.length}</span></div>`;
+  }).join('');
   const grid = $('#card-grid');
   grid.innerHTML = '';
   const list = CARDS.filter((c) =>
     (cardFilterGenre === 'all' || c.genre === cardFilterGenre) &&
     (cardFilterRarity === 'all' || c.rarity === cardFilterRarity));
   list.forEach((c) => {
-    const rec = ST.owned[c.id];
+    const rec = ST.owned[c.id] || (TEST_MODE ? { count: 1 } : null);
     const cell = document.createElement('div');
     cell.className = `cgrid-cell ${rec ? '' : 'unowned'}`;
     cell.innerHTML = `<img alt="${rec ? c.name + '｜' + c.act : '???'}" loading="lazy">`;
@@ -317,7 +326,7 @@ function renderCards() {
 function openCardDetail(cardId, fromOpen, convertAllowed) {
   const c = cardById(cardId);
   if (!c) return;
-  const rec = ST.owned[cardId];
+  const rec = ST.owned[cardId] || (TEST_MODE ? { count: 1 } : null);
   const g = GENRES[c.genre];
   const canConvert = convertAllowed !== false && rec && rec.count > 1;
   $('#cd-card').dataset.cardId = cardId;
@@ -360,16 +369,9 @@ function renderPacks() {
   GENRE_KEYS.forEach((gk) => {
     const cnt = unopened.filter((p) => p.genre === gk).length;
     if (!cnt) return;
-    const g = GENRES[gk];
     const el = document.createElement('div');
-    el.className = 'pack-item';
-    el.innerHTML = `
-      <div class="pack-visual" style="--pk1:${g.color};--pk2:${shade(g.color, -25)}">${g.name}パック</div>
-      <div>
-        <div style="font-weight:700">${g.name}</div>
-        <div class="muted">未開封 ${cnt} パック</div>
-      </div>
-      <div class="pack-count-col"><div class="pcount">${cnt}</div><div class="muted">packs</div></div>`;
+    el.className = 'pack-shelf-item';
+    el.innerHTML = packCardHTML(gk, cnt > 1 ? `×${cnt}` : '') + '<div class="ps-pill">開封できます</div>';
     el.addEventListener('click', () => startOpenFlow(gk));
     box.appendChild(el);
   });
@@ -430,7 +432,7 @@ function recordItemEl(x) {
   const el = document.createElement('div');
   el.className = 'record-item';
   const g = x.genre ? GENRES[x.genre].name : '';
-  const col = { task_done: '#82917A', task_undo: '#B56A5A', expire: '#B3A48E', pack_get: '#C49A70', pack_open: '#4A6FA5', convert: '#A693C0' }[x.type] || '#999';
+  const col = { task_done: '#82917A', task_undo: '#B56A5A', expire: '#B3A48E', pack_get: '#C89263', pack_open: '#4A6FA5', convert: '#A693C0' }[x.type] || '#999';
   el.innerHTML = `<div class="r-head">
       <span class="r-tag" style="background:${col}">${HISTORY_LABEL[x.type] || x.type}${g ? `・${g}` : ''}</span>
       <span class="muted">${fmtTs(x.ts)}</span></div>
@@ -550,50 +552,142 @@ function addHistorySafe(st, type, genre, points, text) {
   st.histories.push({ ts: Date.now(), type, genre, points, text });
 }
 
-/* ===== パック開封フロー ===== */
+/* ===== パック開封フロー（引き継ぎ書 §6/§7: 上部スライス・スキップなし） ===== */
 let openTargetGenre = null;
-function startOpenFlow(genre) {
-  const unopened = ST.packs.filter((p) => !p.openedAt && p.genre === genre);
-  if (!unopened.length) return;
+let lastRevealedCardId = null;
+/* テストモード用: パックを消費せず開封演出だけを再生する */
+let testOpen = false;
+const sliceState = { p: 0, done: false };
+
+/* スライス寸法（§6.1・300×420基準）: 切断線7% / カード上端15% / あき最低24px */
+const SLICE_CUT = 0.11, SLICE_CARD_TOP = 0.20, SLICE_PACK_H = 533;
+if (SLICE_CUT * SLICE_PACK_H + 12 > SLICE_CARD_TOP * SLICE_PACK_H) throw new Error('cut position exceeds card top');
+
+/* パックの顔画像＝復号後の各ジャンル先頭Nカード（§5.2・画像URLは暗号化データ内のみ） */
+function packFaceImg(gk) {
+  const cand = CARDS.filter((c) => c.genre === gk && c.rarity === 'N').sort((a, b) => (a.id < b.id ? -1 : 1));
+  return (cand[0] && cand[0].img) || '';
+}
+
+function packCardHTML(gk, badge) {
+  const g = GENRES[gk];
+  return `<div class="packcard"><img src="img/packs/pack_${gk}.png" alt="${g.name}パック" loading="lazy" draggable="false"></div>${badge ? `<div class="ps-badge">${badge}</div>` : ''}`;
+}
+
+/* リビールのズーム状態 */
+let zScale = 1, zTx = 0, zTy = 0;
+function zoomApply() { const z = $('#reveal-zoomer'); if (z) z.style.transform = `translate(${zTx}px, ${zTy}px) scale(${zScale})`; }
+function setZoom(v) {
+  zScale = Math.max(1, Math.min(2.2, v));
+  if (zScale <= 1.02) { zTx = 0; zTy = 0; }
+  zoomApply();
+}
+function zoomReset() {
+  zScale = 1; zTx = 0; zTy = 0;
+  const z = $('#reveal-zoomer');
+  if (z) { z.classList.remove('swiping'); z.style.transition = ''; }
+  zoomApply();
+  $('#reveal-flip').classList.remove('flipped');
+}
+
+function setupOpenScene(genre, isTest) {
+  testOpen = !!isTest;
   openTargetGenre = genre;
   const g = GENRES[genre];
   const sc = $('#open-scene');
-  sc.style.setProperty('--pk1', g.color);
-  sc.style.setProperty('--pk2', shade(g.color, -30));
+  sc.style.setProperty('--pc', g.color);
+  sc.style.setProperty('--pcd', g.colorDark);
+  sc.style.setProperty('--pcl', g.colorLight);
   sc.style.display = 'flex';
-  $('#open-stage').style.display = '';
+  $('#open-stage').style.display = 'flex';
   $('#open-result').style.display = 'none';
-  const pk = $('#open-pack');
-  pk.classList.add('float');
-  const strip = $('#pack-strip');
-  strip.classList.remove('torn');
-  strip.style.transform = '';
-  strip.style.opacity = '';
-  $('#open-pack-label').textContent = `${g.name}パック`;
-  $('#swipe-hint').style.display = '';
-  $('#swipe-hint').textContent = 'パックの封を横にスワイプ！';
-  sc.dataset.state = 'pack';
-}
-function doOpenPack() {
-  // 単一トランザクション的に同期的に状態更新 → 永続化を先に完了させる（演出中に閉じても二重付与なし）
-  const target = ST.packs.filter((p) => !p.openedAt && p.genre === openTargetGenre).sort((a, b) => a.id - b.id)[0];
-  if (!target) { closeOpenScene(); return; }
-  const r = openPack(ST, target.id);
-  if (!r.ok) { closeOpenScene(); return; }
-  persistState(ST).then(() => {
-    showReveal(r.card, r.isNew);
-    beep(r.card.rarity === 'SR' ? 'sr' : r.card.rarity === 'R' ? 'r' : 'done');
-    $('#home-pack-count').textContent = ST.packs.filter((p) => !p.openedAt).length;
+  $('#coll-sheet').classList.remove('show');
+  $('#slice-wrap').classList.remove('cutting');
+  $('#sp-lid-img').src = `img/packs/pack_${genre}.png`;
+  $('#sp-body-img').src = `img/packs/pack_${genre}.png`;
+  $('#sp-guide').style.display = '';
+  $('#swipe-cue').style.display = '';
+  $('#swipe-cue').style.top = '';
+  for (const id of ['#sp-lid', '#sp-body']) { const el = $(id); el.style.transition = 'none'; el.style.transform = ''; void el.offsetWidth; el.style.transition = ''; }
+  $('#sp-guide').style.top = (SLICE_CUT * 100) + '%';
+  $('#sp-cutline').style.top = `calc(${SLICE_CUT * 100}% - 1.5px)`;
+  const tr = $('#sp-trail');
+  tr.style.top = `calc(${SLICE_CUT * 100}% - 2px)`;
+  tr.style.width = '0%'; tr.style.opacity = '0';
+  const pct = SLICE_CUT * 100;
+  const fl = $('#sp-flash');
+  fl.style.background = `radial-gradient(circle at 50% ${pct}%, rgba(255,244,214,.95), rgba(255,244,214,0) 62%)`;
+  fl.style.transformOrigin = `50% ${pct}%`;
+  $('#sp-sparks').innerHTML = '';
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => {
+    const h = $('#slice-wrap').offsetHeight;
+    const cut = Math.round(h * SLICE_CUT);
+    $('#sp-lid-img').style.height = h + 'px';
+    $('#sp-body-img').style.height = h + 'px';
+    $('#sp-body-img').style.top = (-cut) + 'px';
+    /* STEP1: パックが光とともに登場 */
+    if (!rm) wr.classList.add('enter');
+    /* STEP2: 切断線が画面の縦中央に来るようズーム（origin=切断点） */
+    if (!rm) setTimeout(() => {
+      if ($('#open-scene').dataset.state !== 'pack') return;
+      const wrR = wr.getBoundingClientRect(), stR = stg.getBoundingClientRect();
+      const cutY = wrR.top + wrR.height * SLICE_CUT;
+      const s = 1.85;
+      stg.style.transformOrigin = `50% ${cutY - stR.top}px`;
+      stg.style.transform = `translateY(${innerHeight / 2 - cutY}px) scale(${s})`;
+      $('#swipe-hint').style.display = 'none'; /* ズーム中は下部テストを隠す（パックに被るため） */
+      $('#swipe-cue').style.top = (innerHeight / 2 - wrR.height * SLICE_CUT * s - 56) + 'px'; /* 切り取り線のすぐ上へ */
+    }, 760);
   });
+  $('#sp-card').classList.remove('on');
+  $('#sp-card-img').src = '';
+  $('#sp-blade').style.left = '0%';
+  $('#sp-blade').style.opacity = '0';
+  $('#sp-cutline').style.opacity = '0';
+  $('#sp-light').classList.remove('on');
+  $('#swipe-hint').style.display = '';
+  $('#swipe-hint').innerHTML = '横にスワイプして封を切ろう！<br><span style="font-size:11px;opacity:.7">（タップでも切れます）</span>';
+  $('#sp-flash').classList.remove('on');
+  const stg = $('#open-stage'), wr = $('#slice-wrap');
+  stg.style.transform = ''; stg.style.transformOrigin = ''; wr.classList.remove('enter');
+  zoomReset();
+  $('#rv-swipeup').style.display = '';
+  sc.dataset.state = 'pack';
+  sliceState.p = 0; sliceState.done = false;
+  updateSoundBtn();
 }
+function startOpenFlow(genre) {
+  const unopened = ST.packs.filter((p) => !p.openedAt && p.genre === genre);
+  if (!unopened.length) return;
+  setupOpenScene(genre, false);
+}
+function startTestOpen(genre) { setupOpenScene(genre, true); }
+
+/* テストモード用: 実際の排出率どおりに1枚抽選（状態は変更しない） */
+function testReveal(show) {
+  const pool = cardsByGenre(openTargetGenre);
+  const r = Math.random();
+  const rar = r < RARITY_RATE.SR ? 'SR' : r < RARITY_RATE.SR + RARITY_RATE.R ? 'R' : 'N';
+  const cand = pool.filter((c) => c.rarity === rar);
+  const pick = cand[Math.floor(Math.random() * cand.length)] || pool[0];
+  beep(pick.rarity === 'SR' ? 'sr' : pick.rarity === 'R' ? 'r' : 'done');
+  if (show) show(pick, true); else showReveal(pick, true);
+}
+
 function showReveal(card, isNew) {
   const sc = $('#open-scene');
   sc.dataset.state = 'reveal';
   if (card.rarity === 'SR') sc.classList.add('sr-reveal'); else sc.classList.remove('sr-reveal');
   $('#open-stage').style.display = 'none';
   $('#open-result').style.display = '';
+  $('#coll-sheet').classList.remove('show');
+  lastRevealedCardId = card.id;
+  zoomReset();
+  $('#rv-swipeup').style.display = '';
   const c = cardById(card.id);
   $('#reveal-info').textContent = `${isNew ? 'NEW! ' : ''}${c.name}｜${c.act}（${c.rarity}）`;
+  window.__lastCardId = c.id;
   $('#reveal-flip').classList.remove('flipped');
   $('#reveal-front').src = CARD_FRONT_ART(c);
   $('#reveal-back-art').src = CARD_BACK_ART(c);
@@ -601,79 +695,325 @@ function showReveal(card, isNew) {
   $('#reveal-back-name').textContent = `${c.name}｜${c.act}`;
   $('#reveal-back-meta').innerHTML = `<span>${GENRES[c.genre].name}</span><span class="rarity-pill" style="background:${rarityColor(c.rarity)}">${c.rarity}</span>`;
   $('#reveal-back-msg').textContent = c.msg;
+  startCue();
 }
-function spawnParticles() {
-  const box = $('#open-scene .particles');
-  box.innerHTML = '';
-  for (let i = 0; i < 34; i++) {
-    const p = document.createElement('div');
-    p.className = 'pt';
-    const size = 4 + Math.random() * 8;
-    p.style.width = p.style.height = size + 'px';
-    p.style.left = `${20 + Math.random() * 60}%`;
-    p.style.top = `${40 + Math.random() * 20}%`;
-    const dx = (Math.random() - 0.5) * 320, dy = -(60 + Math.random() * 220);
-    p.animate([
-      { transform: 'translate(0,0) scale(1)', opacity: 0 },
-      { opacity: 1, offset: 0.2 },
-      { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0 }
-    ], { duration: 900 + Math.random() * 700, delay: Math.random() * 250, easing: 'ease-out' });
-    box.appendChild(p);
-  }
-  const flash = $('#reveal-flash');
-  flash.classList.remove('on');
-  requestAnimationFrame(() => flash.classList.add('on'));
+
+/* アニメーションUI: チップボタンの代わりにめまぐるしく巡るキューバッジ（§スタイリッシュ誘導） */
+const CUES = ['タップで裏面', 'ピンチで拡大', '上スワイプで図鑑'];
+let cueTimer = null;
+function startCue() {
+  stopCue();
+  const box = $('#rv-cue'), txt = $('#rv-cue-text');
+  let i = 0;
+  txt.textContent = CUES[0];
+  requestAnimationFrame(() => box.classList.add('show'));
+  cueTimer = setInterval(() => {
+    box.classList.remove('show');
+    setTimeout(() => { i = (i + 1) % CUES.length; txt.textContent = CUES[i]; box.classList.add('show'); }, 400);
+  }, 3000);
 }
+function stopCue() {
+  if (cueTimer) { clearInterval(cueTimer); cueTimer = null; }
+  const box = $('#rv-cue');
+  if (box) box.classList.remove('show');
+}
+
 function closeOpenScene() {
+  stopCue();
   const sc = $('#open-scene');
   sc.style.display = 'none';
   sc.classList.remove('sr-reveal');
   sc.dataset.state = '';
-  $('#open-scene .particles').innerHTML = '';
+  $('#coll-sheet').classList.remove('show');
+  sliceState.p = 0; sliceState.done = false;
   refreshAll();
 }
 
-/* 横スワイプで封を剥く（タッチ & マウス両対応） */
-function bindSwipe() {
-  const strip = $('#pack-strip');
-  const scene = $('#open-scene');
-  let startX = null, dx = 0;
-  const start = (x) => { if (scene.dataset.state !== 'pack') return; startX = x; dx = 0; strip.style.transition = 'none'; };
-  const move = (x) => {
-    if (startX === null) return;
-    dx = x - startX;
-    strip.style.transform = `translateX(${dx}px) rotate(${dx * 0.05}deg)`;
-  };
-  const end = () => {
-    if (startX === null) return;
-    startX = null;
-    if (scene.dataset.state !== 'pack') return;
-    const w = strip.offsetWidth || 220;
-    if (Math.abs(dx) > w * 0.55) {
-      scene.dataset.state = 'tearing';
-      if (!ST.settings.effect) { doOpenPack(); return; }
-      strip.classList.add('torn');
-      $('#swipe-hint').style.display = 'none';
-      spawnParticles();
-      setTimeout(doOpenPack, 480);
-    } else {
-      strip.style.transition = '';
-      strip.style.transform = '';
-      $('#swipe-hint').textContent = 'もう一度、封を横へスワイプ！';
-    }
-    dx = 0;
-  };
-  strip.addEventListener('touchstart', (e) => start(e.touches[0].clientX), { passive: true });
-  strip.addEventListener('touchmove', (e) => move(e.touches[0].clientX), { passive: true });
-  strip.addEventListener('touchend', end);
-  strip.addEventListener('mousedown', (e) => {
-    start(e.clientX);
-    const mm = (ev) => move(ev.clientX);
-    const mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); };
-    window.addEventListener('mousemove', mm);
-    window.addEventListener('mouseup', mu);
+/* 上スワイプ → 図鑑シート（§7.1） */
+function swipeUpToSheet() {
+  const sc = $('#open-scene');
+  if (sc.dataset.state !== 'reveal') return;
+  const z = $('#reveal-zoomer');
+  z.classList.add('swiping');
+  z.style.transition = 'transform .48s var(--ease-std)';
+  z.style.transform = 'translateY(-120%) scale(0.72)';
+  stopCue();
+  renderCollSheet(lastRevealedCardId);
+  setTimeout(() => $('#coll-sheet').classList.add('show'), 300);
+}
+function renderCollSheet(highlightId) {
+  const grid = $('#cs-grid');
+  grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch';
+  grid.innerHTML = '';
+  CARDS.forEach((c) => {
+    const rec = ST.owned[c.id] || (TEST_MODE ? { count: 1 } : null);
+    const cell = document.createElement('div');
+    cell.className = `cs-cell ${rec ? '' : 'unowned'} ${c.id === highlightId ? 'pulse-gold' : ''}`;
+    cell.style.cssText = 'width:calc((100% - 20px)/3);position:relative;overflow:hidden;border-radius:10px';
+    if (c.id === highlightId) setTimeout(() => cell.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = rec ? CARD_FRONT_ART(c) : CARD_SILHOUETTE_ART(c);
+    cell.appendChild(img);
+    grid.appendChild(cell);
   });
 }
+
+/* 切断時の火花（切断線から放つ） */
+function sparkBurst(n) {
+  const box = $('#sp-sparks');
+  box.innerHTML = '';
+  const w = box.offsetWidth, cutY = box.offsetHeight * SLICE_CUT;
+  for (let i = 0; i < (n || 16); i++) {
+    const p = document.createElement('div');
+    p.className = 'spark';
+    const size = 3 + Math.random() * 5;
+    p.style.width = p.style.height = size + 'px';
+    p.style.left = (w * (0.25 + Math.random() * 0.5)) + 'px';
+    p.style.top = cutY + 'px';
+    const ang = (Math.random() - 0.5) * Math.PI * 1.4;
+    const r = 36 + Math.random() * 80;
+    const dx = Math.cos(ang) * r;
+    const dy = -Math.abs(Math.sin(ang)) * r * 0.5 - 24;
+    box.appendChild(p);
+    p.animate([
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0 }
+    ], { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(0.1, 0.6, 0.3, 1)' });
+  }
+  setTimeout(() => { box.innerHTML = ''; }, 1400);
+}
+
+/* スライス操作（§6.2: p = clamp(dx / packWidth*0.8)・p>=0.85で切断成立・タップでも自動スライス） */
+function bindSlice() {
+  const scene = $('#open-scene'), stage = $('#open-stage'), wrap = $('#slice-wrap');
+  let dragging = false, startX = 0, movedX = 0, raf = null;
+  const setP = (p) => {
+    sliceState.p = Math.max(0, Math.min(1, p));
+    const tr = $('#sp-trail');
+    tr.style.opacity = sliceState.p > 0.01 ? '1' : '0';
+    tr.style.width = (sliceState.p * 100) + '%';
+  };
+  const finishCut = () => {
+    if (sliceState.done) return;
+    sliceState.done = true;
+    if (raf) cancelAnimationFrame(raf);
+    scene.dataset.state = 'cutting';
+    setP(1);
+    $('#swipe-hint').style.display = 'none';
+    const cl = $('#sp-cutline');
+    cl.style.opacity = '1'; cl.classList.remove('run'); void cl.offsetWidth; cl.classList.add('run');
+    $('#sp-light').classList.add('on');
+    $('#sp-guide').style.display = 'none'; $('#swipe-cue').style.display = 'none';
+    /* STEP4: ズーム解除してパック全体へ */
+    stage.style.transform = ''; stage.style.transformOrigin = '';
+    /* STEP3: 閃光＋触覚フィードバック */
+    const fl = $('#sp-flash');
+    fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+    const tr2 = $('#sp-trail');
+    tr2.classList.remove('burst'); void tr2.offsetWidth; tr2.classList.add('burst');
+    /* 包装紙を上下へパック1枚分飛ばす（上片は必ず画面外へ） */
+    const wh = Math.max(wrap.offsetHeight, innerHeight) + 20;
+    $('#sp-lid').style.transform = `translateY(-${wh}px)`;
+    $('#sp-body').style.transform = `translateY(${wh}px)`;
+    if (navigator.vibrate) { try { navigator.vibrate([26, 40, 18]); } catch (err) {} }
+    sfxSlice(1.0);
+    setTimeout(sfxSeparate, 60);
+    sparkBurst(42);
+    wrap.classList.add('shake');
+    setTimeout(() => wrap.classList.remove('shake'), 340);
+    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = (card, isNew) => {
+      $('#sp-card-img').src = CARD_FRONT_ART(card);
+      $('#sp-card').classList.add('on');
+      setTimeout(sfxSparkle, 2600);
+      setTimeout(() => { sfxChime(); showReveal(card, isNew); }, 2700);
+    };
+    $('#slice-wrap').classList.add('cutting');
+    if (testOpen) { testOpen = false; testReveal(show); return; }
+    const target = ST.packs.filter((p) => !p.openedAt && p.genre === openTargetGenre).sort((a, b) => a.id - b.id)[0];
+    if (!target) { closeOpenScene(); return; }
+    const r = openPack(ST, target.id);
+    if (!r.ok) { closeOpenScene(); return; }
+    persistState(ST).then(() => { $('#home-pack-count').textContent = ST.packs.filter((p) => !p.openedAt).length; });
+    if (!ST.settings.effect || rm) { setTimeout(() => show(r.card, r.isNew), rm ? 60 : 120); return; }
+    show(r.card, r.isNew);
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (scene.dataset.state !== 'pack' || sliceState.done) return;
+    dragging = true; startX = e.clientX; movedX = 0;
+    if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging || sliceState.done) return;
+    const dx = e.clientX - startX;
+    movedX = Math.max(movedX, Math.abs(dx));
+    if (movedX > 10) { $('#sp-guide').style.display = 'none'; $('#swipe-cue').style.display = 'none'; }
+    setP(dx / (wrap.offsetWidth * 0.8));
+    if (sliceState.p >= 0.85) finishCut();
+  });
+  const up = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (sliceState.done) return;
+    $('#sp-guide').style.display = ''; $('#swipe-cue').style.display = ''; /* 指を離したらガイド再表示 */
+    if (movedX < 8) {
+      /* タップのみ → 自動スライス成立（ドラッグ不可環境のフォールバック） */
+      const t0 = performance.now();
+      const anim = () => {
+        const t = Math.min(1, (performance.now() - t0) / 800);
+        setP(1 - Math.pow(1 - t, 3));
+        if (t < 1 && !sliceState.done) raf = requestAnimationFrame(anim);
+      };
+      raf = requestAnimationFrame(anim);
+      setTimeout(finishCut, 820);
+    } else if (sliceState.p > 0.4) {
+      $('#swipe-hint').innerHTML = 'その調子！もう少し右へ！';
+    } else {
+      setP(0);
+    }
+  };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+}
+
+/* リビールのジェスチャ（§7.1: フリップ/ピンチ/上スワイプ） */
+function bindRevealGestures() {
+  const scene = $('#open-scene'), z = $('#reveal-zoomer'), flip = $('#reveal-flip');
+  let mode = null, sx = 0, sy = 0, lastY = 0, lastT = 0, vy = 0, pinchD = 0, startScale = 1;
+  const dist2 = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  z.addEventListener('touchstart', (e) => {
+    if (scene.dataset.state !== 'reveal') return;
+    lastY = e.touches[0].clientY; lastT = performance.now(); vy = 0;
+    if (e.touches.length === 2) { mode = 'pinch'; pinchD = dist2(e.touches); startScale = zScale; }
+    else { mode = zScale > 1.02 ? 'pan' : 'swipe'; sx = e.touches[0].clientX; sy = e.touches[0].clientY; z.style.transition = 'none'; }
+  }, { passive: true });
+  z.addEventListener('touchmove', (e) => {
+    if (scene.dataset.state !== 'reveal' || !mode) return;
+    if (mode === 'pinch' && e.touches.length === 2) {
+      e.preventDefault();
+      const d = dist2(e.touches);
+      if (pinchD > 0) setZoom(startScale * d / pinchD);
+      return;
+    }
+    if (mode === 'pan') {
+      e.preventDefault();
+      const fs = z.querySelector('.flip-scene');
+      const maxX = ((zScale - 1) * fs.offsetWidth) / 2, maxY = ((zScale - 1) * fs.offsetHeight) / 2;
+      zTx = Math.max(-maxX, Math.min(maxX, zTx + (e.touches[0].clientX - sx)));
+      zTy = Math.max(-maxY, Math.min(maxY, zTy + (e.touches[0].clientY - sy)));
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      zoomApply();
+      return;
+    }
+    if (mode === 'swipe') {
+      const y = e.touches[0].clientY, now = performance.now();
+      const dy = y - lastY;
+      vy = dy / Math.max(1, now - lastT);
+      lastY = y; lastT = now;
+      if (dy < 0) { zTy = Math.max(-140, zTy + dy); zoomApply(); }
+    }
+  }, { passive: false });
+  z.addEventListener('touchend', () => {
+    if (scene.dataset.state !== 'reveal') { mode = null; return; }
+    if (mode === 'swipe') {
+      if (zScale <= 1.02 && zTy < -80 && vy < -0.5) { mode = null; swipeUpToSheet(); return; }
+      z.style.transition = 'transform .3s var(--ease-std)';
+      zTy = 0; zoomApply();
+      setTimeout(() => { z.style.transition = ''; }, 320);
+    }
+    mode = null;
+  });
+  flip.addEventListener('click', () => {
+    if (scene.dataset.state === 'reveal' && zScale <= 1.02 && !z.classList.contains('swiping')) flip.classList.toggle('flipped');
+  });
+  z.addEventListener('wheel', (e) => {
+    if (scene.dataset.state !== 'reveal') return;
+    e.preventDefault();
+    setZoom(zScale - e.deltaY * 0.002);
+  }, { passive: false });
+  /* STEP6: ダブルタップで元の大きさに戻す */
+  z.addEventListener('dblclick', () => {
+    if (scene.dataset.state !== 'reveal') return;
+    setZoom(1); zTx = 0; zTy = 0; zoomApply();
+  });
+}
+
+/* 開封効果音（§6.4 Web Audio 合成・4層） */
+function ensureAC() {
+  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function noiseBuf(ctx, len) {
+  const b = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * len)), ctx.sampleRate);
+  const d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.7 + last * 1.6; }
+  return b;
+}
+function canSfx() { return ST && ST.settings.sound; }
+function sfxSlice(vel) {
+  if (!canSfx()) return;
+  try {
+    const ctx = ensureAC(), t0 = ctx.currentTime, rate = 0.85 + 0.5 * (vel || 0.5);
+    const n1 = ctx.createBufferSource(); n1.buffer = noiseBuf(ctx, 0.03);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.22, t0); g1.gain.exponentialRampToValueAtTime(0.001, t0 + 0.012);
+    n1.connect(hp); hp.connect(g1); g1.connect(ctx.destination); n1.start(t0);
+    const o = ctx.createOscillator(), g2 = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(4600 * rate, t0);
+    o.frequency.exponentialRampToValueAtTime(3200, t0 + 0.06);
+    g2.gain.setValueAtTime(0.1, t0); g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.09);
+    o.connect(g2); g2.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.1);
+    const n2 = ctx.createBufferSource(); n2.buffer = noiseBuf(ctx, 0.03);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2000;
+    const g3 = ctx.createGain();
+    g3.gain.setValueAtTime(0.18, t0 + 0.006); g3.gain.exponentialRampToValueAtTime(0.001, t0 + 0.03);
+    n2.connect(bp); bp.connect(g3); g3.connect(ctx.destination); n2.start(t0 + 0.006);
+  } catch (e) { /* 音声不可の環境では無視 */ }
+}
+function sfxSeparate() {
+  if (!canSfx()) return;
+  try {
+    const ctx = ensureAC(), t0 = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf(ctx, 0.05);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.2, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
+    n.connect(bp); bp.connect(g); g.connect(ctx.destination); n.start(t0);
+  } catch (e) { /* 無視 */ }
+}
+function sfxSparkle() {
+  if (!canSfx()) return;
+  try {
+    const ctx = ensureAC(), t0 = ctx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), pn = ctx.createStereoPanner();
+      pn.pan.value = i % 2 ? 0.5 : -0.5;
+      o.type = 'sine'; o.frequency.value = 1800 + Math.random() * 2400;
+      const t = t0 + 0.06 + i * 0.07;
+      g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o.connect(g); g.connect(pn); pn.connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+    }
+  } catch (e) { /* 無視 */ }
+}
+function sfxChime() {
+  if (!canSfx()) return;
+  try {
+    const ctx = ensureAC(), t0 = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1200, t0);
+    o.frequency.exponentialRampToValueAtTime(2400, t0 + 0.08);
+    g.gain.setValueAtTime(0.14, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+    o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.32);
+  } catch (e) { /* 無視 */ }
+}
+function updateSoundBtn() { const b = $('#os-sound'); if (b) b.classList.toggle('off', !(ST && ST.settings.sound)); }
 
 /* ===== リフレッシュ ===== */
 function refreshAll() {
@@ -772,14 +1112,18 @@ function bindEvents() {
   $('#btn-cd-close').addEventListener('click', closeOverlay);
 
   // 開封
-  bindSwipe();
-  $('#btn-open-close').addEventListener('click', closeOpenScene);
-  $('#btn-open-skip').addEventListener('click', () => {
-    const st = $('#open-scene').dataset.state;
-    if (st === 'pack' || st === 'tearing') doOpenPack();
-    else if (st === 'reveal') closeOpenScene();
+  bindSlice();
+  bindRevealGestures();
+  $('#rv-close').addEventListener('click', closeOpenScene);
+  $('#btn-sheet-close').addEventListener('click', closeOpenScene);
+  $('#rv-swipeup').addEventListener('click', swipeUpToSheet);
+  $('#os-sound').addEventListener('click', () => {
+    ST.settings.sound = !ST.settings.sound;
+    $('#set-sound').checked = ST.settings.sound;
+    persistState(ST);
+    updateSoundBtn();
+    toast(ST.settings.sound ? '効果音をONにしました' : '効果音をOFFにしました');
   });
-  $('#reveal-flip').addEventListener('click', () => $('#reveal-flip').classList.toggle('flipped'));
 
   // 設定
   $('#set-sound').addEventListener('change', (e) => { ST.settings.sound = e.target.checked; persistState(ST); });
@@ -789,6 +1133,24 @@ function bindEvents() {
     if (e.target.files && e.target.files[0]) restoreFromFile(e.target.files[0]);
     e.target.value = '';
   });
+}
+
+/* ===== テストモードUI（実機確認用・データ非破壊） ===== */
+function initTestMode() {
+  if ($('#test-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'test-bar';
+  bar.innerHTML = `<span class="tb-label">🧪 テスト</span>
+    <button type="button" id="tb-open">🎬 演出再生</button>
+    <button type="button" id="tb-cards">🃏 全カード</button>
+    <button type="button" id="tb-exit">✕</button>`;
+  document.body.appendChild(bar);
+  $('#tb-open').addEventListener('click', () => {
+    closeOverlay();
+    startTestOpen(GENRE_KEYS[Math.floor(Math.random() * GENRE_KEYS.length)]);
+  });
+  $('#tb-cards').addEventListener('click', () => { closeOverlay(); showScreen('cards'); });
+  $('#tb-exit').addEventListener('click', () => { location.href = location.pathname; });
 }
 
 async function initApp() {
@@ -809,6 +1171,7 @@ async function initApp() {
   const expiredN = expirePending(ST, todayKey(), nowHHMM());
   await persistState(ST);
   bindEvents();
+  if (TEST_MODE) initTestMode();
   renderHome();
   showScreen('home');
   if (expiredN > 0) setTimeout(() => toast(`${expiredN}件のタスクが期限切れになりました（ポイント対象外）`), 600);
@@ -826,4 +1189,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-const _k2 = 'f44da4d4cc643b02344b21f03df31aef';
+const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
+
+(function () {
+  const put = () => { const tb = document.getElementById('tb-open'); if (!tb) return false;
+    if (document.getElementById('tb-ver')) return true;
+    const chip = document.createElement('span'); chip.id = 'tb-ver';
+    chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
+    chip.textContent = 'v29'; tb.parentElement.appendChild(chip); return true; };
+  if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
+})();
