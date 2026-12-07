@@ -1148,6 +1148,7 @@ function initTestMode() {
   $('#tb-exit').addEventListener('click', () => { location.href = location.pathname; });
 }
 
+let wipedThisRun = false;
 async function initApp() {
   ST = await loadState();
   if (!ST.settings.firstAt) ST.settings.firstAt = Date.now();
@@ -1157,9 +1158,25 @@ async function initApp() {
   if (sigRec && sigRec.mac) {
     const actual = await hmacState(canonicalize(ST));
     if (actual !== sigRec.mac) {
+      wipedThisRun = true;
       await metaSet('quarantine', { at: Date.now(), oldMac: sigRec.mac, snapshot: { owned: Object.keys(ST.owned).length, bal: ST.balances, packs: ST.packs.length } });
       ST.balances = {}; ST.deficit = {}; ST.packs = []; ST.owned = {};
       ST.histories.push({ ts: Date.now(), type: 'tamper', genre: null, points: 0, text: 'データの整合性を確認できなかったため、初期化しました' });
+    }
+  }
+  // v1.9: v1.7鍵ローテーション事故の補償（過去セッションで初期化された端末の残高復元+お詫び200pt）
+  if (!wipedThisRun) {
+    const q = await metaGet('quarantine');
+    const cnt = (await metaGet('compensationCount')) || { n: 0 };
+    const inWindow = q && q.at >= Date.UTC(2026, 11, 7, 7, 0, 0) && q.at <= Date.UTC(2026, 11, 10, 14, 59, 59) && (Date.now() - q.at) > 10 * 60 * 1000;
+    if (q && q.snapshot && inWindow && (cnt.n || 0) < 1) {
+      for (const [g, v] of Object.entries(q.snapshot.bal || {})) ST.balances[g] = Math.max(ST.balances[g] || 0, v || 0);
+      const topG = Object.entries(ST.balances).sort((a, b) => b[1] - a[1])[0];
+      const gk = topG ? topG[0] : 'chores';
+      ST.balances[gk] = (ST.balances[gk] || 0) + 200;
+      ST.histories.push({ ts: Date.now(), type: 'restore', genre: gk, points: 200, text: '整合性エラーで失われた残高を復元し、お詫びに200ptを進呈しました' });
+      await metaSet('compensationCount', { n: (cnt.n || 0) + 1 });
+      setTimeout(() => toast('お詫び：整合性エラーで失われた残高を復元し、200ptを進呈しました'), 1200);
     }
   }
   ensureOccurrencesForAll();
@@ -1191,10 +1208,10 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v33'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v34'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
-/* ===== v33: ホームUI改善（導線統一・ジャンル行整理） ===== */
+/* ===== v34: ホームUI改善（導線統一・ジャンル行整理） ===== */
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn-empty-add') { const b = document.getElementById('btn-home-add'); if (b) b.click(); } });
 (function () { const tidy = () => { document.querySelectorAll('#home-genres .gp-row').forEach((r) => { const m = (r.textContent.match(/(\d+)\s*pt/) || [])[1]; const active = m && m !== '0'; r.classList.toggle('gp-zero', !active); r.classList.toggle('gp-active', !!active); r.style.fontWeight = active ? '700' : '400'; }); }; new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true }); })();
