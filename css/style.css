@@ -246,11 +246,11 @@ button { font-family: inherit; }
 
 /* トースト */
 #toast {
-  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 120;
-  background: rgba(80, 62, 45, .92); color: #FFF; padding: 11px 20px; border-radius: 999px;
-  font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 86vw; text-align: center;
+  position: fixed; left: 0; right: 0; bottom: 96px; z-index: 300;
+  display: flex; align-items: center; gap: 12px; background: rgba(80, 62, 45, .96); color: #FFF; padding: 12px 18px;
+  font-size: 13px; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; pointer-events: none;
 }
-#toast.show { opacity: 1; }
+#toast.show { opacity: 1; transform: translateY(0); }
 
 .screen { display: none; padding-bottom: 90px; }
 .screen.active { display: block; }
@@ -589,7 +589,6 @@ body,#open-scene,#open-stage{overflow-x:hidden !important}
 .quick-save svg { display: block; }
 .quick-save:active { transform: scale(0.94); }
 
-#toast { z-index: 300; pointer-events: none; }
 /* 完了トーストの「元に戻す」ボタン（v1.15） */
-.toast-msg { white-space: pre-line; text-align: left; }
-.toast-undo { pointer-events: auto; flex-shrink: 0; margin-left: 12px; background: #FFFDF8; color: #86755F; border: none; border-radius: 16px; padding: 7px 14px; font-weight: 700; font-size: 13px; font-family: inherit; }
+.toast-msg { flex: 1; white-space: pre-line; text-align: left; line-height: 1.5; }
+.toast-undo { pointer-events: auto; flex-shrink: 0; margin-left: auto; background: rgba(255,255,255,.18); color: #FFF; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 700; font-size: 13px; font-family: inherit; }
