@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=45">
+<link rel="stylesheet" href="css/style.css?v=46">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -205,11 +205,12 @@
       <div class="panel">
         <div class="panel-title">アプリ情報</div>
         <div class="muted">
-          ToDoDeck 初期版 v1.0<br>
+          ToDoDeck <span id="app-version">v1.17（v46）</span><br>
           タスクとカードコレクションの組み合わせアプリ。<br>
           すべてのデータは端末内（IndexedDB）に保存され、サーバーへ送信されません。<br>
           日付・時刻は日本時間（JST）基準です。
         </div>
+        <button id="btn-check-update" class="chip" type="button" style="margin-top:12px">アプリを最新版に更新</button>
       </div>
     </div>
       <div style="margin-top:20px;padding:18px 0 4px;border-top:1px solid #E3D9CB">
@@ -314,10 +315,10 @@
     </div>
   </div>
 </div>
-<script src="js/cards.js?v=45"></script>
+<script src="js/cards.js?v=46"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=45"></script>
+<script src="js/app.js?v=46"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>

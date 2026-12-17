@@ -9,6 +9,31 @@ let ST = null; // {tasks, occurrences, packs, owned, histories, balances, defici
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
+/* バージョン表示・更新確認（設定のアプリ情報カード） */
+const APP_VERSION = 'v1.17（v46）';
+async function onCheckUpdate() {
+  if (!('serviceWorker' in navigator)) { toast('このブラウザは更新機能に対応していません'); return; }
+  toast('更新を確認中…');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { toast('更新の確認に失敗しました（ページを再読込してください）'); return; }
+    const hadPending = !!(reg.waiting || reg.installing);
+    await reg.update();
+    setTimeout(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      if (r && (r.waiting || r.installing)) {
+        toast('新しいバージョンを適用します…');
+        if (r.waiting) r.waiting.postMessage('SKIP_WAITING');
+        setTimeout(() => location.reload(), 800);
+      } else if (hadPending) {
+        setTimeout(() => location.reload(), 300);
+      } else {
+        toast('すでに最新版です');
+      }
+    }, 1500);
+  } catch (e) { toast('更新の確認に失敗しました'); }
+}
+
 function toast(msg, action) {
   const t = $('#toast');
   t.innerHTML = '';
@@ -1058,6 +1083,8 @@ function bindEvents() {
   $('#btn-task-quick-save').addEventListener('click', saveTaskFromForm);
   $('#btn-task-delete').addEventListener('click', deleteTask);
   $$('.task-filter .chip').forEach((c) => c.addEventListener('click', () => { taskFilter = c.dataset.f; renderTasks(); }));
+  const av = $('#app-version'); if (av) av.textContent = APP_VERSION;
+  $('#btn-check-update').addEventListener('click', onCheckUpdate);
   $$('.record-filter .chip').forEach((c) => c.addEventListener('click', () => { recordFilter = c.dataset.f; renderRecords(); }));
 
   // ジャンル選択プルダウン
@@ -1244,7 +1271,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v45'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v46'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
