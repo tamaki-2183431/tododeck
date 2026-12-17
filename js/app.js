@@ -9,12 +9,24 @@ let ST = null; // {tasks, occurrences, packs, owned, histories, balances, defici
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
-function toast(msg) {
+function toast(msg, action) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.innerHTML = '';
+  const m = document.createElement('div');
+  m.className = 'toast-msg';
+  m.textContent = msg;
+  t.appendChild(m);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-undo';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { clearTimeout(t._tm); t.classList.remove('show'); action.fn(); });
+    t.appendChild(b);
+  }
   t.classList.add('show');
   clearTimeout(t._tm);
-  t._tm = setTimeout(() => t.classList.remove('show'), 2200);
+  t._tm = setTimeout(() => t.classList.remove('show'), action ? 5000 : 2200);
 }
 
 /* 効果音（WebAudio・軽量ビープ。ファイル不要） */
@@ -134,7 +146,13 @@ function taskItemEl(occ, simple) {
     </div>
     <div class="t-pts">${occ.status === 'done' ? `+${occ.points}pt` : ''}</div>`;
   el.querySelector('.t-name').textContent = task.name;
-  el.addEventListener('click', () => onTaskTap(occ.id));
+  // 左側チェックボックスのみ完了操作。それ以外のタップは編集モード。
+  const chk = el.querySelector('.t-check');
+  chk.addEventListener('click', (e) => { e.stopPropagation(); onTaskTap(occ.id); });
+  el.addEventListener('click', () => {
+    taskFormReturn = simple ? 'home' : 'tasks';
+    openTaskForm(task.taskId);
+  });
   return el;
 }
 
@@ -148,33 +166,31 @@ function repeatLabel(rep) {
 }
 
 function onTaskTap(occId) {
+  // 左側チェックボックス（.t-check）からの完了操作のみ。行の他部分は編集モードへ。
   const occ = ST.occurrences[occId];
   if (!occ) return;
-  if (occ.status === 'done') {
-    // 完了 → 取り消し確認
-    if (confirm('このタスクの完了を取り消しますか？\n獲得したポイントは差し引かれます（パック・カードは取り消されません）。')) {
-      const r = undoOccurrence(ST, occId);
-      if (r.ok) {
-        persistState(ST).then(() => {
-          toast(r.shortage > 0 ? `ポイントを差し引きました（不足 ${r.shortage}pt を内部管理）` : `完了を取り消しました（-${r.points}pt）`);
-          refreshAll();
-        });
-      }
-    }
-    return;
-  }
+  if (occ.status === 'done') { toast('このタスクは完了済みです'); return; }
   if (occ.status === 'expired') { toast('期限切れのタスクはポイント対象外です'); return; }
-  // ワンタップ完了
   const r = completeOccurrence(ST, occId);
   if (r.ok) {
     persistState(ST).then(() => {
       beep('done');
       let msg = `+${r.points}pt 獲得！`;
       if (r.packs > 0) msg += `\n${GENRES[ST.tasks[occ.taskId].genre].name}のパックを ${r.packs} 個獲得！`;
-      toast(msg);
+      toast(msg, { label: '元に戻す', fn: () => undoFromToast(occId) });
       refreshAll();
     });
   }
+}
+
+/* 完了トーストの「元に戻す」（完了直後5秒間表示） */
+function undoFromToast(occId) {
+  const r = undoOccurrence(ST, occId);
+  if (!r.ok) return;
+  persistState(ST).then(() => {
+    toast(r.shortage > 0 ? `ポイントを差し引きました（不足 ${r.shortage}pt を内部管理）` : `完了を取り消しました（-${r.points}pt）`);
+    refreshAll();
+  });
 }
 
 /* ===== タスク画面 ===== */
@@ -1228,7 +1244,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v43'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v44'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
