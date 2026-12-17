@@ -10,27 +10,30 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* バージョン表示・更新確認（設定のアプリ情報カード） */
-const APP_VERSION = 'v1.17（v46）';
+const APP_VERSION = 'v1.18（v47）';
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
 async function onCheckUpdate() {
   if (!('serviceWorker' in navigator)) { toast('このブラウザは更新機能に対応していません'); return; }
   toast('更新を確認中…');
   try {
     const reg = await navigator.serviceWorker.getRegistration();
     if (!reg) { toast('更新の確認に失敗しました（ページを再読込してください）'); return; }
-    const hadPending = !!(reg.waiting || reg.installing);
+    let found = false;
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing || reg.waiting;
+      if (!w) return;
+      found = true;
+      w.addEventListener('statechange', () => {
+        if (w.state === 'installed' || w.state === 'activated') {
+          toast('新しいバージョンを適用します');
+          setTimeout(() => location.reload(), 600);
+        }
+      });
+    });
     await reg.update();
-    setTimeout(async () => {
-      const r = await navigator.serviceWorker.getRegistration();
-      if (r && (r.waiting || r.installing)) {
-        toast('新しいバージョンを適用します…');
-        if (r.waiting) r.waiting.postMessage('SKIP_WAITING');
-        setTimeout(() => location.reload(), 800);
-      } else if (hadPending) {
-        setTimeout(() => location.reload(), 300);
-      } else {
-        toast('すでに最新版です');
-      }
-    }, 1500);
+    setTimeout(() => { if (!found && document.getElementById('toast').textContent.includes('更新を確認中')) toast('すでに最新版です'); }, 2500);
   } catch (e) { toast('更新の確認に失敗しました'); }
 }
 
@@ -176,7 +179,7 @@ function taskItemEl(occ, simple) {
   chk.addEventListener('click', (e) => { e.stopPropagation(); onTaskTap(occ.id); });
   el.addEventListener('click', () => {
     taskFormReturn = simple ? 'home' : 'tasks';
-    openTaskForm(task.taskId);
+    openTaskForm(occ.taskId);
   });
   return el;
 }
@@ -1271,7 +1274,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v46'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v47'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
