@@ -650,7 +650,8 @@ body.fs-l .t-name { font-size: 16.5px; }
 .adv-dates { display: flex; gap: 10px; }
 .adv-dates .field { flex: 1; min-width: 0; }
 .adv-dates input { min-width: 0; }
-#overlay-adv .overlay-inner { text-align: left; max-height: 82vh; overflow-y: auto; }
+#overlay-adv { background: rgba(74, 58, 40, .55); }
+#overlay-adv .overlay-inner { text-align: left; max-height: 82vh; overflow-y: auto; background: #FFFDF8; border: 1px solid #E3D9CB; border-radius: 16px; padding: 18px 16px; }
 .adv-modal-title { font-size: 14px; font-weight: 800; color: #6B5232; margin-bottom: 12px; }
 .memo-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
 .memo-head label { margin-bottom: 0; }
