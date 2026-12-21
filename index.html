@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=47">
+<link rel="stylesheet" href="css/style.css?v=48">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -186,7 +186,34 @@
   </section>
 
   <!-- ===== 設定 ===== -->
-  <section id="screen-settings" class="screen">
+  <section class="screen" id="screen-json">
+  <div class="pad">
+    <button id="btn-json-back" class="chip" type="button" style="margin-bottom:12px">もどる</button>
+    <div class="panel">
+      <div class="panel-title">書き出し（未完了タスク）</div>
+      <button id="btn-json-export" class="btn" type="button" style="width:100%">JSONを作成</button>
+      <textarea id="json-export-out" readonly style="width:100%;margin-top:8px;height:110px;font-size:11px;font-family:monospace;border:1px solid #E3D9CB;border-radius:10px;padding:8px;background:#FFFDF8;color:#86755F"></textarea>
+      <button id="btn-json-copy" class="chip" type="button" style="margin-top:8px">コピー</button>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <div class="panel-title">読み込み（AIが生成したJSON）</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <button class="chip on" id="ji-mode-new" type="button">新規追加</button>
+        <button class="chip" id="ji-mode-update" type="button">既存を更新</button>
+      </div>
+      <textarea id="json-import-in" placeholder="ここにJSONを貼り付け" style="width:100%;height:130px;font-size:11px;font-family:monospace;border:1px solid #E3D9CB;border-radius:10px;padding:8px;background:#FFFDF8;color:#86755F"></textarea>
+      <button id="btn-json-parse" class="btn" type="button" style="width:100%;margin-top:8px">内容を確認</button>
+      <div id="json-parse-err" class="ji-errbox" style="display:none"></div>
+    </div>
+    <div class="panel" id="json-confirm" style="margin-top:12px;display:none">
+      <div class="panel-title" id="ji-confirm-title">登録内容の確認</div>
+      <div class="ji-totals" id="ji-totals"></div>
+      <div id="json-items"></div>
+      <button id="btn-json-apply" class="btn" type="button" style="width:100%;margin-top:10px">登録する</button>
+    </div>
+  </div>
+</section>
+<section id="screen-settings" class="screen">
     <div class="app-header"><div class="logo-mini">設定</div></div>
     <div class="pad">
       <div class="panel">
@@ -201,6 +228,11 @@
         <label class="btn secondary" style="width:100%;display:inline-block;text-align:center" for="file-restore">JSONファイルから復元</label>
         <input type="file" id="file-restore" accept="application/json,.json" style="display:none">
         <div class="muted" style="margin-top:8px">復元すると現在のデータはすべて上書きされます。内容確認・警告のうえ実行します。</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">AI連携</div>
+        <button id="btn-json-open" class="chip" type="button" style="width:100%">タスクの書き出し・読み込み（AI連携）</button>
+        <div class="muted" style="margin-top:8px">ChatGPTなどの外部AIとタスクをJSONで受け渡しします。ポイントやカード情報は含まれません。</div>
       </div>
       <div class="panel">
         <div class="panel-title">アプリ情報</div>
@@ -315,10 +347,11 @@
     </div>
   </div>
 </div>
-<script src="js/cards.js?v=47"></script>
+<script src="js/cards.js?v=48"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=47"></script>
+<script src="js/app.js?v=48"></script>
+<script src="js/jsonio.js?v=48"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>

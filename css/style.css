@@ -592,3 +592,26 @@ body,#open-scene,#open-stage{overflow-x:hidden !important}
 /* 完了トーストの「元に戻す」ボタン（v1.15） */
 .toast-msg { flex: 1; white-space: pre-line; text-align: left; line-height: 1.5; }
 .toast-undo { pointer-events: auto; flex-shrink: 0; margin-left: auto; background: rgba(255,255,255,.18); color: #FFF; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 700; font-size: 13px; font-family: inherit; }
+
+/* AI連携（JSON）＋タスク並び替え（v1.19） */
+.t-grip { display: flex; align-items: center; justify-content: center; padding: 8px 4px; touch-action: none; color: #C9B8A6; }
+.task-item.dragging { opacity: .85; box-shadow: 0 4px 14px rgba(80, 62, 45, .25); transform: scale(1.02); position: relative; z-index: 5; }
+.ji-row { border: 1px solid #E3D9CB; border-radius: 12px; padding: 10px; margin-bottom: 8px; background: #FFFDF8; }
+.ji-head { display: flex; align-items: center; gap: 10px; }
+.ji-main { flex: 1; min-width: 0; }
+.ji-name { font-size: 14px; color: #86755F; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ji-sub { font-size: 11px; color: #B3A48E; margin-top: 2px; }
+.ji-btns { display: flex; gap: 4px; }
+.ji-btns button { border: 1px solid #E3D9CB; background: #FFF; color: #8C7A6B; border-radius: 8px; width: 30px; height: 28px; font-size: 12px; }
+.ji-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ji-badge { font-size: 10px; padding: 3px 8px; border-radius: 8px; background: #F5EEDF; color: #8C7A6B; }
+.ji-badge.warn { background: #FDF3EE; color: #B65E47; }
+.ji-errline { font-size: 11px; color: #B65E47; margin-top: 4px; }
+.ji-diff { font-size: 11px; color: #8C7A6B; background: #F7F2E9; border-radius: 8px; padding: 6px 8px; margin-top: 6px; line-height: 1.5; white-space: pre-line; }
+.ji-edit { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #E3D9CB; display: flex; flex-direction: column; gap: 8px; }
+.ji-f { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8C7A6B; }
+.ji-f span { width: 64px; flex-shrink: 0; }
+.ji-f input, .ji-f select, .ji-f textarea { flex: 1; border: 1px solid #E3D9CB; border-radius: 8px; padding: 6px 8px; font-size: 13px; background: #FFF; color: #86755F; font-family: inherit; }
+.ji-days { display: flex; gap: 6px; padding-left: 72px; flex-wrap: wrap; }
+.ji-totals { font-size: 12px; color: #8C7A6B; margin-bottom: 8px; }
+.ji-errbox { margin-top: 8px; font-size: 12px; color: #B65E47; background: #FDF3EE; border: 1px solid #D9A08C; border-radius: 10px; padding: 8px 10px; white-space: pre-line; }

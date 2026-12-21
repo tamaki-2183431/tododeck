@@ -10,7 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* バージョン表示・更新確認（設定のアプリ情報カード） */
-const APP_VERSION = 'v1.18（v47）';
+const APP_VERSION = 'v1.19（v48）';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
@@ -90,6 +90,7 @@ function showScreen(id) {
   if (id === 'records') renderRecords();
   if (id === 'settings') renderSettings();
   if (id === 'tasks') renderTasks();
+  if (id === 'json' && typeof renderJsonScreen === 'function') renderJsonScreen();
 }
 
 /* ===== ホーム ===== */
@@ -140,7 +141,9 @@ function renderHome() {
   // 今日のタスクリスト（上下限カット: 未完了→完了）
   const list = $('#home-today-tasks');
   list.innerHTML = '';
-  const sorted = todays.sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || a.id.localeCompare(b.id));
+  ensureTaskOrders();
+  const hord = (o) => (ST.tasks[o.taskId] && typeof ST.tasks[o.taskId].order === 'number') ? ST.tasks[o.taskId].order : 1e12;
+  const sorted = todays.sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || hord(a) - hord(b) || a.id.localeCompare(b.id));
   if (!sorted.length) {
     list.innerHTML = '<div class="empty-note">今日のタスクはまだありません<br>右上の「＋追加」ボタンから登録できます<br><button class="chip" id="btn-empty-add" type="button" style="margin-top:10px">＋ タスクを追加</button></div>';
   }
@@ -174,6 +177,7 @@ function taskItemEl(occ, simple) {
     </div>
     <div class="t-pts">${occ.status === 'done' ? `+${occ.points}pt` : ''}</div>`;
   el.querySelector('.t-name').textContent = task.name;
+  el._occId = occ.id;
   // 左側チェックボックスのみ完了操作。それ以外のタップは編集モード。
   const chk = el.querySelector('.t-check');
   chk.addEventListener('click', (e) => { e.stopPropagation(); onTaskTap(occ.id); });
@@ -181,6 +185,13 @@ function taskItemEl(occ, simple) {
     taskFormReturn = simple ? 'home' : 'tasks';
     openTaskForm(occ.taskId);
   });
+  if (!simple) {
+    const grip = document.createElement('div');
+    grip.className = 't-grip';
+    grip.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+    grip.addEventListener('touchstart', (e) => startTaskDrag(e, el), { passive: false });
+    el.appendChild(grip);
+  }
   return el;
 }
 
@@ -231,7 +242,9 @@ function renderTasks() {
     if (taskFilter === 'done') return o.status === 'done';
     return true;
   });
-  occs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id.localeCompare(b.id)));
+  ensureTaskOrders();
+  const ord = (o) => (ST.tasks[o.taskId] && typeof ST.tasks[o.taskId].order === 'number') ? ST.tasks[o.taskId].order : 1e12;
+  occs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : ord(a) - ord(b) || a.id.localeCompare(b.id)));
   $$('.task-filter .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === taskFilter));
   if (!occs.length) { list.innerHTML = `<div class="empty-note">${taskFilter === 'pending' ? '未完了のタスクはありません' : '該当するタスクはありません'}</div>`; return; }
   occs.slice(0, 120).forEach((o) => list.appendChild(taskItemEl(o)));
@@ -315,6 +328,7 @@ function saveTaskFromForm() {
     });
     delete ST.tasks[editingTaskId];
   }
+  task.updatedAt = new Date(Date.now() + 9 * 3600e3).toISOString().replace('Z', '+09:00');
   ST.tasks[task.id] = task;
   ensureOccurrencesForTask(ST, task, todayKey());
   expirePending(ST, todayKey(), nowHHMM());
@@ -1088,6 +1102,7 @@ function bindEvents() {
   $$('.task-filter .chip').forEach((c) => c.addEventListener('click', () => { taskFilter = c.dataset.f; renderTasks(); }));
   const av = $('#app-version'); if (av) av.textContent = APP_VERSION;
   $('#btn-check-update').addEventListener('click', onCheckUpdate);
+  $('#btn-json-open').addEventListener('click', () => showScreen('json'));
   $$('.record-filter .chip').forEach((c) => c.addEventListener('click', () => { recordFilter = c.dataset.f; renderRecords(); }));
 
   // ジャンル選択プルダウン
@@ -1274,7 +1289,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v47'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v48'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
@@ -1312,3 +1327,64 @@ document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btn
     }
   });
 })();
+
+/* ===== タスク並び順（order）管理とドラッグ&ドロップ ===== */
+let _ensureOrdersT = null;
+function ensureTaskOrders() {
+  let max = -1;
+  const ts = Object.values(ST.tasks);
+  ts.forEach((t) => { if (typeof t.order === 'number') max = Math.max(max, t.order); });
+  const missing = ts.filter((t) => typeof t.order !== 'number')
+    .sort((x, y) => ((x.createdAt || 0) - (y.createdAt || 0)) || x.id.localeCompare(y.id));
+  if (!missing.length) return;
+  missing.forEach((t) => { max += 1; t.order = max; });
+  clearTimeout(_ensureOrdersT);
+  _ensureOrdersT = setTimeout(() => persistState(ST), 300);
+}
+
+function startTaskDrag(e, el) {
+  e.preventDefault();
+  e.stopPropagation();
+  const list = el.parentElement;
+  if (!list) return;
+  const startY = e.touches[0].clientY;
+  el.classList.add('dragging');
+  let moved = false;
+  const mv = (ev) => {
+    ev.preventDefault();
+    const y = ev.touches[0].clientY;
+    if (Math.abs(y - startY) > 3) moved = true;
+    const sibs = Array.from(list.querySelectorAll('.task-item')).filter((x) => x !== el);
+    for (const s of sibs) {
+      const r = s.getBoundingClientRect();
+      if (y > r.top && y < r.bottom) {
+        if (s.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) list.insertBefore(el, s.nextSibling);
+        else list.insertBefore(el, s);
+        break;
+      }
+    }
+  };
+  const up = () => {
+    document.removeEventListener('touchmove', mv);
+    document.removeEventListener('touchend', up);
+    el.classList.remove('dragging');
+    if (moved) applyDragOrder(list);
+  };
+  document.addEventListener('touchmove', mv, { passive: false });
+  document.addEventListener('touchend', up);
+}
+
+function applyDragOrder(list) {
+  const seq = [];
+  list.querySelectorAll('.task-item').forEach((row) => {
+    const o = ST.occurrences[row._occId];
+    if (!o) return;
+    const t = ST.tasks[o.taskId];
+    if (t && !seq.includes(t)) seq.push(t);
+  });
+  const shown = new Set(seq.map((t) => t.id));
+  const rest = Object.values(ST.tasks).filter((t) => !shown.has(t.id))
+    .sort((a, b) => ((a.order ?? 1e12) - (b.order ?? 1e12)) || a.id.localeCompare(b.id));
+  [...seq, ...rest].forEach((t, i) => { t.order = i; });
+  persistState(ST).then(() => refreshAll());
+}
