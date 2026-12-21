@@ -10,7 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* バージョン表示・更新確認（設定のアプリ情報カード） */
-const APP_VERSION = 'v1.19（v48）';
+const APP_VERSION = 'v1.20（v49）';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
@@ -233,12 +233,16 @@ function undoFromToast(occId) {
 }
 
 /* ===== タスク画面 ===== */
-let taskFilter = 'pending'; // pending | done | all
+let taskFilter = 'today'; // pending | today | soon | done | all
 function renderTasks() {
   const list = $('#task-list');
   list.innerHTML = '';
+  const _today = todayKey();
+  const _soon = addDays(_today, 7);
   const occs = Object.values(ST.occurrences).filter((o) => {
     if (taskFilter === 'pending') return o.status === 'pending';
+    if (taskFilter === 'today') return o.status !== 'done' && o.date <= _today;
+    if (taskFilter === 'soon') return o.status !== 'done' && o.date <= _soon;
     if (taskFilter === 'done') return o.status === 'done';
     return true;
   });
@@ -246,7 +250,7 @@ function renderTasks() {
   const ord = (o) => (ST.tasks[o.taskId] && typeof ST.tasks[o.taskId].order === 'number') ? ST.tasks[o.taskId].order : 1e12;
   occs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : ord(a) - ord(b) || a.id.localeCompare(b.id)));
   $$('.task-filter .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === taskFilter));
-  if (!occs.length) { list.innerHTML = `<div class="empty-note">${taskFilter === 'pending' ? '未完了のタスクはありません' : '該当するタスクはありません'}</div>`; return; }
+  if (!occs.length) { const _em = { pending: '未完了のタスクはありません', today: '今日中のタスクはありません', soon: '近日中（7日以内）のタスクはありません', done: '完了済みのタスクはありません' }; list.innerHTML = `<div class="empty-note">${_em[taskFilter] || '該当するタスクはありません'}</div>`; return; }
   occs.slice(0, 120).forEach((o) => list.appendChild(taskItemEl(o)));
 }
 
@@ -1289,7 +1293,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v48'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v49'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 

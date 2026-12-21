@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=48">
+<link rel="stylesheet" href="css/style.css?v=49">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -57,8 +57,10 @@
   <section id="screen-tasks" class="screen">
     <div class="app-header"><div class="logo-mini">タスク</div></div>
     <div class="pad">
-      <div class="row task-filter" style="margin-bottom:12px">
-        <button class="chip on" data-f="pending">未完了</button>
+      <div class="task-filter" style="margin-bottom:8px">
+        <button class="chip on" data-f="today">今日中</button>
+        <button class="chip" data-f="soon">近日中</button>
+        <button class="chip" data-f="pending">未完了</button>
         <button class="chip" data-f="done">完了済み</button>
         <button class="chip" data-f="all">すべて</button>
       </div>
@@ -347,11 +349,11 @@
     </div>
   </div>
 </div>
-<script src="js/cards.js?v=48"></script>
+<script src="js/cards.js?v=49"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=48"></script>
-<script src="js/jsonio.js?v=48"></script>
+<script src="js/app.js?v=49"></script>
+<script src="js/jsonio.js?v=49"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>
