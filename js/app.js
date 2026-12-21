@@ -10,7 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* バージョン表示・更新確認（設定のアプリ情報カード） */
-const APP_VERSION = 'v1.21（v50）';
+const APP_VERSION = 'v1.22（v51）';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
@@ -238,16 +238,17 @@ function renderTasks() {
   list.innerHTML = '';
   const _today = todayKey();
   const _soon = addDays(_today, 7);
+  const _isDoneToday = (o) => o.status === 'done' && o.doneAt && tsDayKey(o.doneAt) === _today;
   const occs = Object.values(ST.occurrences).filter((o) => {
-    if (taskFilter === 'pending') return o.status === 'pending';
-    if (taskFilter === 'today') return o.status !== 'done' && o.date <= _today;
-    if (taskFilter === 'soon') return o.status !== 'done' && o.date <= _soon;
+    if (taskFilter === 'pending') return o.status === 'pending' || _isDoneToday(o);
+    if (taskFilter === 'today') return (o.status !== 'done' || _isDoneToday(o)) && o.date <= _today;
+    if (taskFilter === 'soon') return (o.status !== 'done' || _isDoneToday(o)) && o.date <= _soon;
     if (taskFilter === 'done') return o.status === 'done';
-    return true;
+    return o.status !== 'done' || _isDoneToday(o);
   });
   ensureTaskOrders();
   const ord = (o) => (ST.tasks[o.taskId] && typeof ST.tasks[o.taskId].order === 'number') ? ST.tasks[o.taskId].order : 1e12;
-  occs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : ord(a) - ord(b) || a.id.localeCompare(b.id)));
+  occs.sort((a, b) => ((a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0)) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || ord(a) - ord(b) || a.id.localeCompare(b.id));
   $$('.task-filter .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === taskFilter));
   if (!occs.length) { const _em = { pending: '未完了のタスクはありません', today: '今日中のタスクはありません', soon: '近日中（7日以内）のタスクはありません', done: '完了済みのタスクはありません' }; list.innerHTML = `<div class="empty-note">${_em[taskFilter] || '該当するタスクはありません'}</div>`; return; }
   occs.slice(0, 120).forEach((o) => list.appendChild(taskItemEl(o)));
@@ -256,14 +257,17 @@ function renderTasks() {
 /* ===== タスクフォーム ===== */
 let editingTaskId = null;
 let taskFormReturn = 'tasks';
+const tf = (name) => document.querySelector('#taskform [name="' + name + '"]');
 function openTaskForm(taskId) {
   editingTaskId = taskId || null;
   const f = $('#taskform');
   f.reset();
+  $('#overlay-adv').style.display = 'none';
+  { const _mta = tf('t-memo'); if (_mta) { _mta.classList.remove('memo-expanded'); const _mb = $('#btn-memo-expand'); if (_mb) _mb.textContent = '拡大'; } }
   if (taskId) {
     const t = ST.tasks[taskId];
-    f['t-name'].value = t.name;
-    f['t-memo'].value = t.memo || '';
+    tf('t-name').value = t.name;
+    tf('t-memo').value = t.memo || '';
     const ms = $('#t-minutes');
     if (![...ms.options].some((o) => Number(o.value) === t.minutes)) {
       const o = document.createElement('option');
@@ -271,12 +275,12 @@ function openTaskForm(taskId) {
       ms.appendChild(o);
     }
     ms.value = t.minutes;
-    f['t-date'].value = t.dueDate || '';
-    f['t-time'].value = t.dueTime || '';
+    tf('t-date').value = t.dueDate || '';
+    tf('t-time').value = t.dueTime || '';
     if (t.repeat) {
-      f['t-repeat'].value = t.repeat.type;
+      tf('t-repeat').value = t.repeat.type;
       $$('#repeat-days .chip').forEach((c) => { c.classList.toggle('on', (t.repeat.days || []).includes(Number(c.dataset.d))); });
-    } else f['t-repeat'].value = 'none';
+    } else tf('t-repeat').value = 'none';
     $('#t-genre').value = t.genre;
     $('#repeat-days').style.display = (t.repeat && (t.repeat.type === 'weekly' || t.repeat.type === 'multi')) ? 'flex' : 'none';
     $('#taskform-title').textContent = 'タスクを編集';
@@ -287,6 +291,7 @@ function openTaskForm(taskId) {
     $('#t-genre').value = 'chores';
     $('#t-minutes').value = 15;
     $('#repeat-days').style.display = 'none';
+    tf('t-date').value = ''; tf('t-time').value = ''; tf('t-memo').value = '';
   }
   updatePtsPreview();
   showScreen('taskform');
@@ -302,11 +307,11 @@ function selectedGenre() {
 }
 function saveTaskFromForm() {
   const f = $('#taskform');
-  const name = f['t-name'].value.trim();
+  const name = tf('t-name').value.trim();
   const minutes = Number($('#t-minutes').value);
   if (!name) { toast('タスク名を入力してください'); return; }
   if (!(minutes >= 15 && minutes <= 300)) { toast('予定工数を選択してください'); return; }
-  const repeatType = f['t-repeat'].value;
+  const repeatType = tf('t-repeat').value;
   let repeat = null;
   if (repeatType !== 'none') {
     const days = $$('#repeat-days .chip.on').map((c) => Number(c.dataset.d));
@@ -314,12 +319,12 @@ function saveTaskFromForm() {
     if (repeatType === 'multi' && days.length < 1) { toast('曜日を1つ以上選んでください'); return; }
     repeat = repeatType === 'weekly' ? { type: 'weekly', days } : repeatType === 'multi' ? { type: 'multi', days } : { type: repeatType };
   }
-  const dueDate = f['t-date'].value || null;
+  const dueDate = tf('t-date').value || null;
   const task = {
     id: editingTaskId || `t${Date.now()}_${Math.floor(Math.random() * 1e5)}`,
     name, genre: selectedGenre(), minutes,
-    dueDate, dueTime: f['t-time'].value || null,
-    repeat, memo: f['t-memo'].value.trim(),
+    dueDate, dueTime: tf('t-time').value || null,
+    repeat, memo: tf('t-memo').value.trim(),
     createdAt: editingTaskId ? (ST.tasks[editingTaskId].createdAt || Date.now()) : Date.now(),
     startDate: editingTaskId ? (ST.tasks[editingTaskId].startDate || todayKey()) : todayKey()
   };
@@ -511,9 +516,16 @@ function renderRecords() {
 }
 
 /* ===== 設定 ===== */
+function applyFontSize() {
+  const fs = (ST.settings && ST.settings.fontSize) || 'm';
+  document.body.classList.toggle('fs-s', fs === 's');
+  document.body.classList.toggle('fs-l', fs === 'l');
+}
 function renderSettings() {
   $('#set-sound').checked = ST.settings.sound;
   $('#set-effect').checked = ST.settings.effect;
+  $$('#font-size-chips .chip').forEach((c) => c.classList.toggle('on', (ST.settings.fontSize || 'm') === c.dataset.fs));
+  applyFontSize();
   const lb = ST.settings.lastBackupAt;
   $('#last-backup').textContent = lb ? `最終バックアップ: ${fmtTs(lb)}（${new Date(lb).toLocaleDateString('ja-JP')}）` : '最終バックアップ: まだありません';
 }
@@ -1182,6 +1194,17 @@ function bindEvents() {
   // 設定
   $('#set-sound').addEventListener('change', (e) => { ST.settings.sound = e.target.checked; persistState(ST); });
   $('#set-effect').addEventListener('change', (e) => { ST.settings.effect = e.target.checked; persistState(ST); });
+  $$('#font-size-chips .chip').forEach((c) => c.addEventListener('click', () => {
+    ST.settings.fontSize = c.dataset.fs;
+    persistState(ST).then(() => { renderSettings(); applyFontSize(); });
+  }));
+  $('#btn-adv-open').addEventListener('click', () => { $('#overlay-adv').style.display = 'flex'; });
+  $('#btn-adv-close').addEventListener('click', () => { $('#overlay-adv').style.display = 'none'; });
+  $('#btn-memo-expand').addEventListener('click', () => {
+    const ta = tf('t-memo');
+    ta.classList.toggle('memo-expanded');
+    $('#btn-memo-expand').textContent = ta.classList.contains('memo-expanded') ? '縮小' : '拡大';
+  });
   $('#btn-backup').addEventListener('click', doBackup);
   $('#file-restore').addEventListener('change', (e) => {
     if (e.target.files && e.target.files[0]) restoreFromFile(e.target.files[0]);
@@ -1264,6 +1287,7 @@ async function initApp() {
   await persistState(ST);
   bindEvents();
   if (TEST_MODE) initTestMode();
+  applyFontSize();
   renderHome();
   showScreen('home');
   if (expiredN > 0) setTimeout(() => toast(`${expiredN}件のタスクが期限切れになりました`), 600);
@@ -1289,7 +1313,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v50'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v51'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 

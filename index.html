@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=50">
+<link rel="stylesheet" href="css/style.css?v=51">
 <title>ToDoDeck</title>
 </head>
 <body>
@@ -87,20 +87,24 @@
           <select name="t-minutes" id="t-minutes"></select>
           <div class="pts-preview" id="pts-preview"></div>
         </div>
+        <button type="button" class="adv-link" id="btn-adv-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>詳細設定（期限・繰り返し・メモ）</button>
         <div class="form-actions">
           <button class="btn secondary" id="btn-task-cancel" type="button">キャンセル</button>
           <button class="btn" id="btn-task-save" type="button">登録</button>
         </div>
-        <details class="panel" id="task-details">
-          <summary>詳細設定（期限・繰り返し・メモ）</summary>
-          <div class="field">
+        <button class="btn danger" id="btn-task-delete" type="button" style="display:none;width:100%;margin-top:2px">タスクを削除</button>
+        
+      <div class="overlay" id="overlay-adv" style="display:none">
+    <div class="overlay-inner adv-modal">
+      <div class="adv-modal-title">詳細設定</div>
+      <div class="adv-dates"><div class="field">
             <label>期限日</label>
             <input type="date" name="t-date">
-          </div>
-          <div class="field">
+          </div><div class="field">
             <label>期限時刻（任意）</label>
             <input type="time" name="t-time">
-          </div>
+          </div></div>
+          
           <div class="field">
             <label>繰り返し</label>
             <select name="t-repeat">
@@ -113,12 +117,14 @@
             <div class="row" id="repeat-days" style="margin-top:8px;display:none"></div>
           </div>
           <div class="field">
-            <label>メモ</label>
+            <div class="memo-head"><label>メモ</label><button type="button" id="btn-memo-expand">拡大</button></div>
             <textarea name="t-memo" maxlength="500"></textarea>
           </div>
-          <button class="btn danger" id="btn-task-delete" type="button" style="display:none;width:100%">タスクを削除</button>
-        </details>
+      <button class="btn" id="btn-adv-close" type="button" style="width:100%;margin-top:4px">とじる</button>
+    </div>
+  </div>
       </form>
+  
     </div>
   </section>
 
@@ -221,6 +227,7 @@
       <div class="panel">
         <div class="set-row"><div>効果音</div><label class="switch"><input type="checkbox" id="set-sound"><span></span></label></div>
         <div class="set-row"><div>開封演出</div><label class="switch"><input type="checkbox" id="set-effect"><span></span></label></div>
+        <div class="set-row"><div>タスクの文字サイズ</div><div class="row" id="font-size-chips" style="gap:6px"><button class="chip" data-fs="l" type="button">大</button><button class="chip on" data-fs="m" type="button">中</button><button class="chip" data-fs="s" type="button">小</button></div></div>
       </div>
       <div class="panel">
         <div class="panel-title">データバックアップ</div>
@@ -239,17 +246,17 @@
       <div class="panel">
         <div class="panel-title">アプリ情報</div>
         <div class="muted">
-          ToDoDeck <span id="app-version">v1.17（v46）</span><br>
+          ToDoDeck <span id="app-version">v1.22（v51）</span><br>
           タスクとカードコレクションの組み合わせアプリ。<br>
           すべてのデータは端末内（IndexedDB）に保存され、サーバーへ送信されません。<br>
           日付・時刻は日本時間（JST）基準です。
         </div>
         <button id="btn-check-update" class="chip" type="button" style="margin-top:12px">アプリを最新版に更新</button>
       </div>
-    </div>
       <div style="margin-top:20px;padding:18px 0 4px;border-top:1px solid #E3D9CB">
       <div style="font-size:12px;color:#8C7A6B;letter-spacing:.08em;margin-bottom:8px">危険な操作</div>
       <button id="btn-init-data" style="width:100%;padding:13px 16px;border:1px solid #D9A08C;background:#FDF3EE;color:#B65E47;border-radius:14px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 7 H19.5 M9 7 V5 a1.5 1.5 0 0 1 1.5-1.5 h3 A1.5 1.5 0 0 1 15 5 V7 M6.5 7 L7.6 19 a2 2 0 0 0 2 1.8 h4.8 a2 2 0 0 0 2-1.8 L17.5 7 M10 11 V17 M14 11 V17"/></svg>すべてのデータを初期化</button>
+    </div>
     </div>
 </section>
 
@@ -349,11 +356,11 @@
     </div>
   </div>
 </div>
-<script src="js/cards.js?v=50"></script>
+<script src="js/cards.js?v=51"></script>
 <script src="js/svg.js"></script>
 <script src="js/db.js"></script>
-<script src="js/app.js?v=50"></script>
-<script src="js/jsonio.js?v=50"></script>
+<script src="js/app.js?v=51"></script>
+<script src="js/jsonio.js?v=51"></script>
 <script>
 /* 追加の起動処理は app.js の initApp() が実行 */
 </script>

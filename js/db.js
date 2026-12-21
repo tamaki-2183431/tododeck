@@ -51,7 +51,7 @@ function metaSet(key, value) {
 }
 
 function defaultSettings() {
-  return { sound: true, effect: true, lastBackupAt: null, firstAt: Date.now() };
+  return { sound: true, effect: true, fontSize: 'm', lastBackupAt: null, firstAt: Date.now() };
 }
 function getSettings() {
   return metaGet('settings').then((v) => Object.assign(defaultSettings(), unwrap(v)));
@@ -69,6 +69,7 @@ function jstParts(d) {
 }
 function todayKey() { const p = jstParts(); return `${p.y}-${p.m}-${p.d}`; }
 function nowHHMM() { const p = jstParts(); return `${p.hh}:${p.mm}`; }
+function tsDayKey(ts) { const p = jstParts(new Date(ts)); return `${p.y}-${p.m}-${p.d}`; }
 function dateKeyToDate(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); }
 function dateToDateKey(dt) {
   const y = dt.getFullYear(), m = String(dt.getMonth() + 1).padStart(2, '0'), d = String(dt.getDate()).padStart(2, '0');
