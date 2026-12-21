@@ -422,10 +422,7 @@ async function jsonioApply() {
           order: typeof it.data.order === 'number' ? it.data.order : ex.order,
           updatedAt: iso
         });
-        Object.values(ST.occurrences).forEach((o) => {
-          if (o.taskId === ex.id && o.status === 'pending' && o.date >= todayKey()) delete ST.occurrences[o.id];
-        });
-        ensureOccurrencesForTask(ST, ex, todayKey());
+        syncOccurrencesForTask(ST, ex, todayKey(), nowHHMM());
       });
     }
     const all = Object.values(ST.tasks).sort((a, b) =>

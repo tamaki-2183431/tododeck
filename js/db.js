@@ -178,6 +178,39 @@ function ensureOccurrencesForTask(state, task, today) {
   return created;
 }
 
+/* タスク更新後の発生回同期（手動編集・JSON更新で共通の経路にする）。
+   非繰り返し: 完了済みを除き、期限日（期限なしは開始日）と日付が一致しない発生回を作り直す。
+   期限切れ（expired）の発生回も削除対象にするため、期限変更が一覧・期限切れ判定・並び順に反映される。
+   繰り返し: 未完了の今日以降の発生回を削除して再生成（過去・完了分は保持）。 */
+function syncOccurrencesForTask(state, task, today, nowTime) {
+  const target = task.repeat ? null : (task.dueDate || task.startDate || todayKey());
+  Object.values(state.occurrences).forEach((o) => {
+    if (o.taskId !== task.id || o.status === 'done') return;
+    if (task.repeat) { if (o.status === 'pending' && o.date >= today) delete state.occurrences[o.id]; }
+    else if (o.date !== target) delete state.occurrences[o.id];
+  });
+  ensureOccurrencesForTask(state, task, today);
+  expirePending(state, today, nowTime);
+}
+
+/* 起動時の自己修復: 旧バージョンで期限を更新したデータ等で、非繰り返しタスクの発生回が
+   期限日（または開始日）と不一致のまま残っている場合を削除して作り直す。完了済みは保持。 */
+function reconcileOccurrences(state, today, nowTime) {
+  let n = 0;
+  Object.values(state.tasks).forEach((task) => {
+    if (task.repeat) return;
+    const target = task.dueDate || task.startDate || todayKey();
+    Object.values(state.occurrences).forEach((o) => {
+      if (o.taskId !== task.id || o.status === 'done' || o.date === target) return;
+      delete state.occurrences[o.id];
+      n++;
+    });
+    n += ensureOccurrencesForTask(state, task, today);
+  });
+  if (n > 0) expirePending(state, today, nowTime);
+  return n;
+}
+
 /* 期限切れ確定（日付-only: 23:59 / 時刻指定: その時刻） */
 function isExpired(occ, task, today, nowTime) {
   if (occ.status !== 'pending') return false;

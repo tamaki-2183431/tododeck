@@ -10,7 +10,7 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 /* バージョン表示・更新確認（設定のアプリ情報カード） */
-const APP_VERSION = 'v1.20（v49）';
+const APP_VERSION = 'v1.21（v50）';
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
@@ -168,7 +168,7 @@ function taskItemEl(occ, simple) {
   else sub.push(`期限 ${occ.date.slice(5).replace('-', '/')}`);
   sub.push(`${task.minutes}分・${pointsFor(task.minutes)}pt`);
   if (task.repeat) sub.push(repeatLabel(task.repeat));
-  if (occ.status === 'expired') sub.push('<span class="over">期限切れ（ポイント対象外）</span>');
+  if (occ.status === 'expired') sub.push('<span class="over">期限切れ</span>');
   el.innerHTML = `
     <div class="t-check">✓</div>
     <div class="t-main">
@@ -209,7 +209,6 @@ function onTaskTap(occId) {
   const occ = ST.occurrences[occId];
   if (!occ) return;
   if (occ.status === 'done') { toast('このタスクは完了済みです'); return; }
-  if (occ.status === 'expired') { toast('期限切れのタスクはポイント対象外です'); return; }
   const r = completeOccurrence(ST, occId);
   if (r.ok) {
     persistState(ST).then(() => {
@@ -325,16 +324,11 @@ function saveTaskFromForm() {
     startDate: editingTaskId ? (ST.tasks[editingTaskId].startDate || todayKey()) : todayKey()
   };
   if (editingTaskId) {
-    const old = ST.tasks[editingTaskId];
-    // 編集: 未完了の未来の発生回を一旦削除して再生成（過去・完了分は保持）
-    Object.values(ST.occurrences).forEach((o) => {
-      if (o.taskId === old.id && o.status === 'pending' && o.date >= todayKey()) delete ST.occurrences[o.id];
-    });
     delete ST.tasks[editingTaskId];
   }
   task.updatedAt = new Date(Date.now() + 9 * 3600e3).toISOString().replace('Z', '+09:00');
   ST.tasks[task.id] = task;
-  ensureOccurrencesForTask(ST, task, todayKey());
+  syncOccurrencesForTask(ST, task, todayKey(), nowHHMM());
   expirePending(ST, todayKey(), nowHHMM());
   persistState(ST).then(() => { toast(editingTaskId ? 'タスクを更新しました' : 'タスクを登録しました'); refreshAll(); showScreen(taskFormReturn); });
 }
@@ -1264,6 +1258,7 @@ async function initApp() {
     if (!ST.owned[cid]) { ST.owned[cid] = { cardId: cid, count: n, firstAt: (ST.packs.find((p) => p.cardId === cid && p.openedAt) || {}).openedAt || Date.now() }; restoredN++; }
   });
   if (restoredN > 0) setTimeout(() => toast(`開封済みのカード${restoredN}枚を一覧に復元しました`), 2600);
+  const repairedN = reconcileOccurrences(ST, todayKey(), nowHHMM());
   ensureOccurrencesForAll();
   const expiredN = expirePending(ST, todayKey(), nowHHMM());
   await persistState(ST);
@@ -1271,7 +1266,8 @@ async function initApp() {
   if (TEST_MODE) initTestMode();
   renderHome();
   showScreen('home');
-  if (expiredN > 0) setTimeout(() => toast(`${expiredN}件のタスクが期限切れになりました（ポイント対象外）`), 600);
+  if (expiredN > 0) setTimeout(() => toast(`${expiredN}件のタスクが期限切れになりました`), 600);
+  if (repairedN > 0) setTimeout(() => toast(`${repairedN}件のタスク期限データを修正しました`), 1200);
   // 日付が変わったら自動で再処理
   let lastDay = todayKey();
   setInterval(() => {
@@ -1293,7 +1289,7 @@ const _k2 = '27ab0b22d85216b4e6046dcb3276c7ad';
     if (document.getElementById('tb-ver')) return true;
     const chip = document.createElement('span'); chip.id = 'tb-ver';
     chip.style.cssText = 'margin-left:8px;font-weight:700;color:#FFD966';
-    chip.textContent = 'v49'; tb.parentElement.appendChild(chip); return true; };
+    chip.textContent = 'v50'; tb.parentElement.appendChild(chip); return true; };
   if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 8000); }
 })();
 
