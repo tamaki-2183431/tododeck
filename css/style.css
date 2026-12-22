@@ -657,3 +657,9 @@ body.fs-l .t-name { font-size: 16.5px; }
 .memo-head label { margin-bottom: 0; }
 #btn-memo-expand { border: 1px solid #E3D9CB; background: #FFF; color: #8C7A6B; border-radius: 8px; font-size: 11.5px; padding: 4px 10px; }
 textarea.memo-expanded { min-height: 260px; height: 260px; font-size: 16px; line-height: 1.6; }
+
+/* v53 fix: 詳細設定モーダルの期限日/時刻が狭い画面ではみ出す対策 */
+#overlay-adv .adv-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+#overlay-adv .adv-dates > * { min-width: 0; max-width: 100%; }
+#overlay-adv .adv-dates input[type="date"], #overlay-adv .adv-dates input[type="time"] { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 379px) { #overlay-adv .adv-dates { grid-template-columns: 1fr; } }
